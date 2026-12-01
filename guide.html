@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>제주 귤밭 쉼터 · 놀이 안내서</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{--gyul:#ff8a1f;--gyul-d:#e56f05;--ink:#3b2f2a;--soft:#7a6250;--paper:#fffaf2;--line:#f1e2cc;--sea:#2a9fc4;--teal:#1e9e93;--leaf:#4f8f3a}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:'Gowun Dodum',system-ui,sans-serif;color:var(--ink);background:#fff4e4;line-height:1.7;font-size:16px}
+  a{color:var(--gyul-d)}
+  h1,h2,h3,.jua{font-family:'Jua',sans-serif;font-weight:400}
+  .ic{display:inline-block;width:1.3em;height:1.3em;vertical-align:-.3em}
+  .ic svg{width:100%;height:100%;display:block}
+
+  /* hero */
+  header{position:relative;overflow:hidden;color:#fff;text-align:center;padding:56px 20px 92px;
+    background:linear-gradient(180deg,#8fd0f2 0%,#bfe6f7 38%,#ffe2bd 70%,#ffc88a 100%)}
+  header .sun{position:absolute;right:12%;top:34px;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff7c8,#ffcf5a);box-shadow:0 0 60px #ffe08a}
+  header .cloud{position:absolute;background:#fff;border-radius:40px;opacity:.9}
+  header .cloud::before,header .cloud::after{content:'';position:absolute;background:#fff;border-radius:50%}
+  header .c1{left:8%;top:44px;width:110px;height:34px} header .c1::before{width:52px;height:52px;left:18px;top:-24px} header .c1::after{width:40px;height:40px;left:56px;top:-16px}
+  header .c2{left:62%;top:120px;width:84px;height:26px;opacity:.75} header .c2::before{width:40px;height:40px;left:12px;top:-18px} header .c2::after{width:30px;height:30px;left:42px;top:-12px}
+  header .sea{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(180deg,#3cb5d8,#1f86b3)}
+  header .sea::before{content:'';position:absolute;left:0;right:0;top:-14px;height:28px;background:radial-gradient(ellipse 30px 14px at 30px 14px,#3cb5d8 98%,transparent 100%) 0 0/60px 28px repeat-x}
+  header .emo{font-size:58px;line-height:1;filter:drop-shadow(0 4px 8px rgba(120,60,0,.2))}
+  header h1{margin:10px 0 4px;font-size:clamp(32px,7vw,50px);color:#6b3a12;text-shadow:0 2px 0 rgba(255,255,255,.6)}
+  header p{margin:0 auto;max-width:560px;color:#6d4a2c;font-size:17px}
+  .cta{display:inline-block;margin-top:20px;padding:14px 26px;border-radius:999px;background:linear-gradient(180deg,#ffa143,#f27a0c);color:#fff;text-decoration:none;font-family:'Jua';font-size:20px;box-shadow:0 8px 22px rgba(242,122,12,.4),inset 0 -3px 0 rgba(0,0,0,.12)}
+  .cta:hover{transform:translateY(-1px)}
+
+  /* nav */
+  nav{position:sticky;top:0;z-index:5;background:rgba(255,248,236,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .in{max-width:920px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding:10px 14px;scrollbar-width:none}
+  nav .in::-webkit-scrollbar{display:none}
+  nav a{flex:none;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-size:14px;white-space:nowrap}
+  nav a:hover{background:#fff0dc}
+
+  main{max-width:920px;margin:0 auto;padding:26px 16px 60px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:24px 24px 18px;margin:0 0 20px;box-shadow:0 6px 20px rgba(120,70,20,.06);scroll-margin-top:64px}
+  section h2{margin:0 0 4px;font-size:27px;display:flex;align-items:center;gap:10px}
+  section h2 .n{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--gyul);color:#fff;font-size:18px;flex:none}
+  section .lead{margin:0 0 14px;color:var(--soft)}
+  h3{font-size:20px;margin:20px 0 6px;color:#6b3a12}
+  p{margin:6px 0}
+  ul,ol{margin:6px 0 10px;padding-left:1.3em}
+  li{margin:3px 0}
+  kbd{display:inline-block;min-width:1.7em;text-align:center;font-family:'Jua';font-size:14px;padding:1px 7px;border-radius:7px;background:#fff;border:1px solid #e4cfb2;box-shadow:0 2px 0 #e4cfb2;color:#5a3a1e;margin:0 1px}
+  .btn{display:inline-block;font-family:'Jua';font-size:14px;padding:2px 11px;border-radius:999px;color:#fff;background:linear-gradient(180deg,#ffa143,#f27a0c);white-space:nowrap}
+  .btn.t{background:linear-gradient(180deg,#3fd0c2,#1e9e93)}
+  .btn.w{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .card h4{margin:0 0 4px;font-family:'Jua';font-weight:400;font-size:18px}
+  .card p,.card li{font-size:15px}
+  table{width:100%;border-collapse:collapse;margin:8px 0 6px;font-size:15px;background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fff0dc;font-family:'Jua';font-weight:400;font-size:15px}
+  tr:last-child td{border-bottom:0}
+  .tip{background:#fff6c9;border-radius:14px;padding:10px 14px;margin:10px 0;font-size:15px}
+  .tip b{font-family:'Jua';font-weight:400}
+  .note{background:#e8f7f6;border-radius:14px;padding:10px 14px;margin:10px 0;font-size:15px}
+  .steps{counter-reset:s;list-style:none;padding:0}
+  .steps li{counter-increment:s;position:relative;padding:10px 14px 10px 52px;margin:8px 0;background:#fff;border:1px solid var(--line);border-radius:14px}
+  .steps li::before{content:counter(s);position:absolute;left:12px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--sea);color:#fff;font-family:'Jua';display:flex;align-items:center;justify-content:center}
+  .steps.o li::before{background:var(--gyul)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:14px;white-space:nowrap}
+  .catch td:first-child{white-space:nowrap}
+  .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+  footer{text-align:center;color:var(--soft);font-size:14px;padding:10px 16px 40px}
+  @media (max-width:560px){ section{padding:20px 16px 14px;border-radius:18px} section h2{font-size:23px} body{font-size:15.5px} th,td{padding:8px 9px} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+  <div class="emo">🍊</div>
+  <h1>제주 귤밭 쉼터 놀이 안내서</h1>
+  <p>바다 옆 큰 귤밭에서 귤 따고, 정자에서 쉬고, 모닥불 가에 앉고, 물질하고, 파도 타는 작은 힐링 공간이에요. 서두를 것 없이 천천히 둘러보세요.</p>
+  <a class="cta" href="./">귤밭으로 들어가기 🍊</a>
+  <div class="sea"></div>
+</header>
+
+<nav><div class="in">
+  <a href="#start">🌱 시작하기</a>
+  <a href="#controls">🎮 조작법</a>
+  <a href="#screen">🖥️ 화면</a>
+  <a href="#orchard">🍊 귤밭</a>
+  <a href="#pavilion">🛖 정자</a>
+  <a href="#beach">🏖️ 해변</a>
+  <a href="#dive">🤿 물질</a>
+  <a href="#surf">🏄 서핑</a>
+  <a href="#animals">🐈 동물 친구</a>
+  <a href="#sky">🌇 시간·날씨</a>
+  <a href="#together">👥 함께하기</a>
+  <a href="#faq">💡 궁금해요</a>
+</div></nav>
+
+<main>
+
+<section id="start">
+  <h2><span class="n">1</span>시작하기</h2>
+  <p class="lead">처음 들어가면 내 캐릭터를 꾸미는 화면이 나와요.</p>
+  <ol class="steps o">
+    <li><b>닉네임 정하기</b>: 머리 위에 작게 떠 있을 이름이에요. 최대 10자이고, 이름을 정해야 들어갈 수 있어요.</li>
+    <li><b>캐릭터 고르기</b>: 👧 <b>양갈래 땋은 머리</b> 또는 👦 <b>깔끔한 숏컷</b>. 둘 다 벙거지 모자, 목장갑, 장화 차림이에요.</li>
+    <li><b>따시조끼 색 고르기</b>: 꽃무늬 누빔 조끼를 네 가지 색 중에서 골라요.</li>
+    <li><b>들어가는 방법 고르기</b>: 🌿 <b>혼자 둘러보기</b>(나만의 조용한 귤밭) 또는 👥 <b>함께하기</b>(같은 링크로 들어온 친구들과 같은 귤밭).</li>
+    <li><span class="btn">귤밭으로 들어가기 🍊</span>를 누르면 시작이에요.</li>
+  </ol>
+  <div class="tip"><b>💡 팁</b> 닉네임과 마지막으로 고른 방법은 기기에 기억돼서 다음에 들어올 때 그대로 채워져요. 들어간 뒤에도 오른쪽 위 <span class="btn w">🎽 옷 갈아입기</span>로 캐릭터와 조끼 색을 바꿀 수 있어요.</div>
+</section>
+
+<section id="controls">
+  <h2><span class="n">2</span>조작법</h2>
+  <p class="lead">컴퓨터는 키보드와 마우스, 휴대폰·태블릿은 화면 터치로 움직여요.</p>
+  <table>
+    <tr><th>하고 싶은 것</th><th>컴퓨터</th><th>휴대폰·태블릿</th></tr>
+    <tr><td>걷기</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키</td><td>왼쪽 아래 조이스틱</td></tr>
+    <tr><td>달리기</td><td><kbd>Shift</kbd>를 누른 채 이동</td><td>조이스틱을 끝까지 밀기</td></tr>
+    <tr><td>둘러보기(시점)</td><td>화면을 마우스로 끌기</td><td>화면을 손가락으로 끌기</td></tr>
+    <tr><td>가까이·멀리 보기</td><td>마우스 휠</td><td>—</td></tr>
+    <tr><td>행동하기</td><td><kbd>E</kbd> 또는 <kbd>Space</kbd></td><td>오른쪽 아래 <span class="btn">주황 버튼</span></td></tr>
+    <tr><td>두 번째 행동</td><td><kbd>R</kbd></td><td>그 위의 <span class="btn t">청록 버튼</span></td></tr>
+    <tr><td>고양이·강아지 쓰다듬기</td><td><kbd>F</kbd></td><td>🐈/🐕 쓰다듬기 버튼</td></tr>
+    <tr><td>손 흔들어 인사</td><td><kbd>Q</kbd></td><td>👋 버튼</td></tr>
+  </table>
+  <div class="tip"><b>💡 행동 버튼은 장소마다 바뀌어요.</b> 귤나무 옆에선 "귤 따기", 정자 앞에선 "정자에서 쉬기", 바다에선 "물질하기"처럼 지금 할 수 있는 일이 버튼에 떠요. 할 수 있는 일이 두 가지면 청록 버튼(<kbd>R</kbd>)이 하나 더 나와요.</div>
+</section>
+
+<section id="screen">
+  <h2><span class="n">3</span>화면 구성</h2>
+  <div class="grid">
+    <div class="card"><h4>↖️ 왼쪽 위: 기록판</h4>
+      <p>딴 귤, 바구니, 먹은 귤, 주운 조개껍데기, 잡은 해산물, 탄 파도 수가 쌓여요. 제목을 누르면 접고 펼칠 수 있어요. 아직 0개인 항목은 숨어 있다가 처음 생기면 나타나요.</p></div>
+    <div class="card"><h4>↗️ 오른쪽 위: 버튼 줄</h4>
+      <ul>
+        <li>☀️ 아침 · 🌇 저녁 · 🌙 밤</li>
+        <li>🌤️ 맑음 · 🌧️ 보슬비 · 🍃 바람</li>
+        <li>🔊 소리 켜기/끄기</li>
+        <li>🎽 옷 갈아입기</li>
+        <li>🚪 나가기(게임 완전히 종료)</li>
+      </ul></div>
+    <div class="card"><h4>↘️ 오른쪽 아래: 행동 버튼</h4>
+      <p>지금 할 수 있는 일이 주황(<kbd>E</kbd>)·청록(<kbd>R</kbd>) 버튼으로 떠요. 근처에 고양이나 강아지가 있으면 쓰다듬기 버튼도 생겨요.</p></div>
+    <div class="card"><h4>⬇️ 아래쪽: 쉬는 중 메뉴</h4>
+      <p>정자, 모닥불, 선베드에 앉거나 누우면 그곳에서 할 수 있는 버튼들이 아래에 모여요. ▾ 버튼으로 작게 접을 수 있어요.</p></div>
+  </div>
+</section>
+
+<section id="orchard">
+  <h2><span class="n">4</span>귤밭</h2>
+  <p class="lead">돌담으로 둘러싸인 큰 귤밭이에요. 입구 앞에는 "제주 귤밭" 팻말과 게시판이 나란히 서 있어요.</p>
+  <h3>🍊 귤 따기</h3>
+  <p>귤나무 옆에 서서 <span class="btn">🍊 귤 따기</span>(<kbd>E</kbd>)를 누르면 하나씩 톡 따요.</p>
+  <ul>
+    <li><b>딴 귤</b>은 하나 딸 때마다 1씩 올라가요.</li>
+    <li><b>바구니</b>는 귤 10개마다 하나씩 채워져요.</li>
+    <li>딴 귤은 정자에서 까먹을 수 있어요.</li>
+  </ul>
+  <h3>📝 돌담 소원 쪽지</h3>
+  <p>돌담 가까이 가면 <span class="btn">📝 돌담에 소원 쪽지</span>가 떠요. 한 줄(최대 60자)을 적어 돌 틈에 끼워 두면 다음에 와도 그 자리에 남아 있어요. 쪽지 옆에 서면 <span class="btn">📜 소원 쪽지 읽기</span>로 다시 읽을 수 있어요.</p>
+  <h3>📋 귤밭 게시판</h3>
+  <p>입구 앞, 모닥불 쪽에 있는 코르크 게시판이에요. 앞에 서서 <span class="btn">📋 귤밭 게시판 보기</span>를 누르면 쪽지들이 보여요.</p>
+  <ul>
+    <li>한 줄(최대 60자)을 쓰고 쪽지 색 5가지 중 하나를 골라 <b>붙이기 📌</b>를 눌러요. <kbd>Enter</kbd>를 눌러도 돼요.</li>
+    <li>최근 쪽지 7장은 3D 게시판에도 직접 꽂혀요.</li>
+    <li>내 쪽지는 <b>지우기</b>, 다른 사람 쪽지는 <b>숨기기</b>(내 화면에서만)를 할 수 있어요.</li>
+  </ul>
+  <div class="note">👥 함께하기에서는 붙인 쪽지가 같이 있는 사람들에게 바로 전해져요. 서버에 저장되는 게 아니라 사람들 사이로 전해지는 방식이라, 쓴 사람이나 그 글을 본 사람과 한 번도 만나지 않으면 새로 온 사람에게는 안 보일 수 있어요.</div>
+</section>
+
+<section id="pavilion">
+  <h2><span class="n">5</span>정자에서 쉬기</h2>
+  <p class="lead">귤밭 옆 정자는 일하다 쉬어 가는 곳이에요. 정자 앞에서 <span class="btn">🛖 정자에서 쉬기</span>를 누르면 올라가 앉아요.</p>
+  <p>여러 명이 함께 쉬면 8자리에 <b>둥글게 마주 보고</b> 앉아요. 고양이들도 하나둘 와서 옆에서 식빵을 구워요. 다른 무늬의 고양이가 랜덤으로 찾아와요.</p>
+  <table>
+    <tr><th>버튼</th><th>하는 일</th></tr>
+    <tr><td>🍊 귤 까먹기</td><td>딴 귤을 하나 까먹어요. 먹을 때마다 <b>귤 껍질</b>이 모여요.</td></tr>
+    <tr><td>🍵 귤차</td><td>귤 껍질 <b>3개</b>로 따뜻한 귤차를 우려 마셔요.</td></tr>
+    <tr><td>✉️ 쪽지</td><td>귤밭이 건네는 다정한 편지 한 장을 읽어요.</td></tr>
+    <tr><td>🫁 숨 고르기</td><td>화면의 동그라미를 따라 들이쉬고 내쉬어요. 4초 들이쉬고 6초 내쉬어요.</td></tr>
+    <tr><td>🐈 쓰다듬기</td><td>옆에 있는 고양이를 쓰다듬어요.</td></tr>
+    <tr><td>🍑 엉덩이 팡팡</td><td>고양이 엉덩이를 톡톡 두드려 줘요.</td></tr>
+    <tr><td>🪶 장난감</td><td>깃털 장난감으로 놀아 줘요. 고양이가 앞발로 덥석!</td></tr>
+  </table>
+  <div class="tip"><b>💡 고양이가 여러 마리일 때</b> 고양이 버튼 앞의 이름표를 누르면 다음 고양이로 바뀌어요. 돌아가며 모두 쓰다듬어 줄 수 있어요.</div>
+  <p>일어나려면 <span class="btn">🚶 일어나기</span>를 누르거나 그냥 걸어가면 돼요.</p>
+</section>
+
+<section id="beach">
+  <h2><span class="n">6</span>해변</h2>
+  <p class="lead">귤밭 입구를 나서면 모래사장과 바다가 펼쳐져요.</p>
+  <div class="grid">
+    <div class="card"><h4>🔥 모닥불</h4>
+      <p>모닥불 가에서 <span class="btn">🔥 모닥불 가에 앉기</span>를 누르면 둘러앉아요. 자리는 여섯 개예요.</p>
+      <ul><li>🍡 <b>마시멜로 굽기</b>: 꼬치에 꽂아 노릇하게 구워 먹어요.</li><li>🍠 <b>고구마 굽기</b>: 은박지에 싸서 불에 넣고, 익으면 호호 불어 먹어요.</li><li>🫁 숨 고르기</li></ul></div>
+    <div class="card"><h4>🏖️ 선베드</h4>
+      <p>파라솔 아래 선베드가 세 개 있어요. 누우면 카메라가 바다를 바라보는 시선으로 바뀌어요.</p></div>
+    <div class="card"><h4>☁️ 모래에 눕기</h4>
+      <p>모래사장 어디서든 <span class="btn">🏖️ 모래에 눕기</span>로 누워 하늘의 구름을 천천히 바라볼 수 있어요.</p></div>
+    <div class="card"><h4>🌊 바다 멍</h4>
+      <p>해변의 큰 바위에 앉으면 화면이 조용해지고 파도만 바라보는 시간이 돼요. 화면을 누르거나 아무 키나 누르면 돌아와요.</p></div>
+  </div>
+  <h3>🐚 바닷가 줍기</h3>
+  <p>모래사장 곳곳에 떨어진 것들 가까이 가면 주울 수 있어요. 주운 자리에는 시간이 지나면 다시 생겨요.</p>
+  <div class="chips">
+    <span class="chip">🐚 가리비 껍데기</span><span class="chip">🐚 소라껍데기</span><span class="chip">⭐ 불가사리</span>
+    <span class="chip">🐚 개오지 껍데기</span><span class="chip">🐚 구슬우렁이</span><span class="chip"><i class="ic" data-ic="stone"></i> 몽돌</span>
+  </div>
+  <p>조개·불가사리는 기록판의 <i class="ic" data-ic="shell"></i> <b>조개껍데기</b>로, 몽돌은 <i class="ic" data-ic="stone"></i> <b>몽돌</b>로 세어져요.</p>
+</section>
+
+<section id="dive">
+  <h2><span class="n">7</span>물질하기</h2>
+  <p class="lead">바닷물에 발이 닿으면 <span class="btn">🤿 물질하기</span> 버튼이 생겨요.</p>
+  <ol class="steps">
+    <li>버튼을 누르면 <b>해녀복</b>(검은 고무옷, 물안경, 숨대롱, 오리발)으로 갈아입고 주황 <b>테왁</b>을 띄워요.</li>
+    <li>물속으로 쑥 들어가 헤엄치며 해산물을 찾아요. 보글보글 물방울이 올라와요.</li>
+    <li>약 5초 뒤 "호오이~" 숨비소리와 함께 올라와요. 잡은 것이 기록판에 더해져요.</li>
+  </ol>
+  <table class="catch">
+    <tr><th>잡을 수 있는 것</th><th>얼마나 자주?</th></tr>
+    <tr><td><i class="ic" data-ic="my"></i> 미역</td><td>가장 흔해요</td></tr>
+    <tr><td>🐚 소라</td><td>자주</td></tr>
+    <tr><td><i class="ic" data-ic="sg"></i> 성게 · <i class="ic" data-ic="mg"></i> 멍게</td><td>가끔</td></tr>
+    <tr><td><i class="ic" data-ic="jb"></i> 전복</td><td>조금 드물게</td></tr>
+    <tr><td><i class="ic" data-ic="hs"></i> 해삼</td><td>드물게</td></tr>
+    <tr><td>🐙 문어</td><td>아주 가끔! 행운이에요</td></tr>
+  </table>
+  <p>모래사장으로 나오면 물기를 털고 다시 따시조끼로 갈아입어요.</p>
+</section>
+
+<section id="surf">
+  <h2><span class="n">8</span>서핑</h2>
+  <p class="lead">바닷물에 들어가면 <span class="btn t">🏄 서핑하기</span>(<kbd>R</kbd>) 버튼도 함께 떠요. 언제 멈추고, 언제 젓고, 언제 일어날지 모두 직접 정해요.</p>
+  <ol class="steps">
+    <li><b>갈아입기</b>: 남색 바탕에 청록·주황 줄이 들어간 서핑 수트로 갈아입고, 귤 그림이 그려진 서핑보드를 들어요.</li>
+    <li><b>먼바다로 패들링</b>: 보드에 엎드려 팔을 저으며 자동으로 나아가요. 원하는 곳에서 <span class="btn">🛑 여기서 멈추기</span>를 누르면 보드에 앉아요.</li>
+    <li><b>파도 기다리기</b>: 저 멀리서 너울이 다가와요. 파도는 8~12초마다 와요. 지나가는 너울에 몸이 둥실 오르내려요.</li>
+    <li><b>파도 쪽으로 패들링</b>: 파도가 다가오는 게 보이면 <span class="btn">🏄 해변 쪽으로 패들링</span>을 눌러요. 미리 저어 둬야 속도가 붙어요.</li>
+    <li><b>일어나기</b>: 파도가 보드를 들어 올리는 순간 <span class="btn">🧍 일어나기!</span>를 눌러요. 딱 좋은 순간엔 버튼이 <b>노랗게 반짝여요</b>.</li>
+    <li><b>파도 타기</b>: 옆으로 서서 팔을 벌리고 파도를 타고 해변까지 미끄러져요. <kbd>A</kbd>·<kbd>D</kbd>(휴대폰은 조이스틱)로 좌우 방향을 틀 수 있어요.</li>
+    <li><b>마무리</b>: 얕은 물에 닿으면 보드에서 내려와요. 기록판의 <b>🏄 탄 파도</b>가 하나 올라가요.</li>
+  </ol>
+  <div class="grid">
+    <div class="card"><h4>💦 첨벙! 빠지는 경우</h4>
+      <ul><li>파도가 오기 전에 너무 일찍 일어났을 때</li><li>파도가 이미 지나간 뒤에 일어났을 때</li><li>미리 젓지 않아 속도가 부족할 때</li><li>파도가 너무 작을 때</li></ul>
+      <p>빠지면 이유를 알려 주고, 다시 보드에 앉아 다음 파도를 기다려요.</p></div>
+    <div class="card"><h4>🌊 어디서 기다릴까?</h4>
+      <ul><li><b>너무 먼바다</b>: 너울이 아직 작아요.</li><li><b>중간쯤</b>: 파도가 가장 크고 꼭대기가 하얗게 말려요. 추천!</li><li><b>해변 가까이</b>: 파도가 금방 부서져서 짧게 타요.</li></ul></div>
+    <div class="card"><h4>🔁 청록 버튼(<kbd>R</kbd>)</h4>
+      <ul><li>앉아 있을 때: <b>↩️ 해변으로</b>(패들링해서 돌아가기)</li><li>패들링 중: <b>🪑 다시 앉기</b>(이번 파도는 보내기)</li></ul></div>
+  </div>
+  <div class="tip"><b>💡 팁</b> 파도를 기다릴 땐 카메라가 바다 쪽을, 패들링할 땐 옆쪽을 보여 줘서 파도까지의 거리를 보기 쉬워요. 서핑 수트를 입은 채 바다에 있으면 <span class="btn">🏄 다시 파도 타기</span>로 바로 다시 나갈 수 있어요. 모래사장으로 나오면 보드를 내려놓고 따시조끼로 갈아입어요.</div>
+</section>
+
+<section id="animals">
+  <h2><span class="n">9</span>동물 친구들</h2>
+  <div class="grid">
+    <div class="card"><h4>🐈 고양이</h4>
+      <p>열두 가지 무늬의 고양이와 아기 고양이들이 귤밭을 자유롭게 뛰어다녀요. 아기 고양이는 엄마를 졸졸 따라다녀요.</p>
+      <p>가까이 가면 <span class="btn w">🐈 쓰다듬기</span>(<kbd>F</kbd>)가 떠요. 정자에서 쉬면 옆에 와서 식빵을 구워요.</p></div>
+    <div class="card"><h4>🐕 강아지</h4>
+      <p><b>백구</b>(진돗개)는 주로 귤밭에서, <b>귤이</b>(골든 리트리버)는 해변 근처에서 각자 놀아요. 냄새 맡고, 앉아 쉬고, 낮잠도 자요.</p>
+      <p>가끔 한 마리씩 찾아와 잠깐 같이 걷다가 다시 제 갈 길을 가요. 쉬고 있으면 옆에 엎드려 있기도 하고, 물질·서핑할 땐 해변에 앉아 기다리기도 해요. 가까이 오면 <kbd>F</kbd>로 쓰다듬어 주세요.</p></div>
+    <div class="card"><h4>🐬 남방큰돌고래</h4>
+      <p>바닷가에 가면 제주 남방큰돌고래 무리가 해안을 따라 지나가요. 가끔 물 위로 폴짝 뛰어올라요.</p>
+      <p>서핑 중엔 더 자주 와서 옆에서 나란히 헤엄쳐요. 사람 밑으로는 지나가지 않아요.</p></div>
+    <div class="card"><h4>🐦 갈매기 · 참새</h4>
+      <p>바다 위엔 갈매기가 날고, 귤밭엔 참새들이 포르르 내려앉아요. 밤엔 풀벌레 소리가 들려요.</p></div>
+  </div>
+</section>
+
+<section id="sky">
+  <h2><span class="n">10</span>시간과 날씨</h2>
+  <div class="grid">
+    <div class="card"><h4>☀️ 아침</h4><p>맑은 하늘색 하늘에 뭉게구름이 둥실 떠요.</p></div>
+    <div class="card"><h4>🌇 저녁</h4><p>붉은 노을이 몽글몽글 번지고, 모닥불이 더 따뜻해 보여요.</p></div>
+    <div class="card"><h4>🌙 밤</h4><p>별이 총총 뜨고, 먼바다엔 오징어잡이 배의 집어등이 반짝여요. 정자엔 등불이 켜져요.</p></div>
+    <div class="card"><h4>🌧️ 보슬비 · 🍃 바람</h4><p>보슬비가 내리거나 바람이 불어 나무와 구름, 파도가 함께 흔들려요. 빗소리·바람 소리도 들려요.</p></div>
+  </div>
+  <div class="note">🔊 파도, 새, 풀벌레, 모닥불, 고양이 골골송 소리가 장소에 따라 들려요. 처음엔 화면을 한 번 눌러야 소리가 켜져요. 다른 탭으로 가거나 창을 내리면 소리가 저절로 멈춰요.</div>
+</section>
+
+<section id="together">
+  <h2><span class="n">11</span>함께하기</h2>
+  <p class="lead">같은 링크로 들어와 <b>👥 함께하기</b>를 고른 사람들은 같은 귤밭에서 만나요.</p>
+  <ul>
+    <li>서로의 캐릭터와 머리 위 <b>닉네임</b>이 보여요. 손 흔들기(<kbd>Q</kbd>)로 인사해 보세요.</li>
+    <li>친구가 딴 귤은 내 귤밭 나무에서도 사라져요.</li>
+    <li>정자에서는 둥글게, 모닥불에서는 빙 둘러 자리를 나눠 앉아요.</li>
+    <li>물질, 서핑, 해녀복·서핑 수트, 파도까지 친구 화면에 그대로 보여요.</li>
+    <li>게시판 쪽지가 서로에게 전해져요.</li>
+    <li>기록판 맨 위에 지금 함께 있는 사람 수가 나와요.</li>
+  </ul>
+  <h3>🏠 우리끼리만 따로 만나기</h3>
+  <p>주소 끝에 <code>?room=원하는이름</code>을 붙여 공유하면 그 이름의 방에서만 만나요. 예: <code>…/jeju-gyul/?room=우리반</code></p>
+  <div class="tip"><b>💡 친구가 안 보이면?</b> 시작 화면 아래 <b>🔧 연결 상태 보기</b>를 눌러 연결 상태를 확인해 보세요. 둘 다 <b>함께하기</b>를 골랐는지, 같은 방 이름인지도 확인해 주세요. 학교나 회사 네트워크에서는 연결이 막힐 수 있어요.</div>
+  <p>🌿 <b>혼자 둘러보기</b>를 고르면 다른 사람이 보이지 않고, 나도 다른 사람에게 보이지 않아요.</p>
+</section>
+
+<section id="faq">
+  <h2><span class="n">12</span>궁금해요</h2>
+  <h3>🚪 게임은 어떻게 끝내요?</h3>
+  <p>오른쪽 위 <span class="btn w">🚪 나가기</span>를 누르고 한 번 더 확인하면, 함께하기 방에서 빠지고 소리와 화면이 모두 꺼져요. 그다음 탭을 닫으면 돼요. <b>다시 들어가기</b>로 처음부터 시작할 수도 있어요.</p>
+  <h3>💾 무엇이 기억되나요?</h3>
+  <p>이 기기에 닉네임, 들어가는 방법, 돌담 소원 쪽지, 게시판 쪽지, 메뉴 접힘 상태가 저장돼요. 딴 귤과 잡은 해산물 같은 기록판 숫자는 새로 들어오면 처음부터 다시 쌓여요.</p>
+  <h3>🔇 소리가 안 나요</h3>
+  <p>화면을 한 번 눌러 주세요. 그래도 안 나면 오른쪽 위 🔊 버튼이 꺼져 있지 않은지 확인해 주세요.</p>
+  <h3>📱 휴대폰에서도 되나요?</h3>
+  <p>네! 왼쪽 아래 조이스틱으로 움직이고 오른쪽 아래 버튼으로 행동해요. 화면을 가로로 돌리면 더 넓게 볼 수 있어요.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>🍊 오늘도 귤밭에서 천천히 쉬어 가세요.</p>
+  <a class="cta" href="./">귤밭으로 들어가기</a>
+</footer>
+
+<script>
+// 기록판과 같은 그림 아이콘
+const ICONS = (() => {
+  let seed = 7; const R = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  const f = n => +n.toFixed(2);
+  const svg = (id, defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>${defs}</defs>${body}</svg>`;
+  const I = {};
+  { // 조개껍데기
+    const H = [32, 58], C = [32, 29], Rr = 26, N = 16, a0 = 142, a1 = 398;
+    const pt = (a, r) => [C[0] + r*Math.cos(a*Math.PI/180), C[1] + r*Math.sin(a*Math.PI/180)];
+    const ps = []; for (let i = 0; i <= N; i++) ps.push(pt(a0 + (a1 - a0)*i/N, Rr));
+    let d = `M${H[0]} ${H[1]}L${f(ps[0][0])} ${f(ps[0][1])}`;
+    for (let i = 0; i < N; i++){ const m = pt(a0 + (a1 - a0)*(i + .5)/N, Rr + 3); d += `Q${f(m[0])} ${f(m[1])} ${f(ps[i+1][0])} ${f(ps[i+1][1])}`; }
+    d += 'Z';
+    let ribs = '', hi = '';
+    for (let i = 1; i < N; i++) ribs += `M${H[0]} ${H[1]}L${f(ps[i][0])} ${f(ps[i][1])}`;
+    for (let i = 0; i < N; i++){ const m = pt(a0 + (a1 - a0)*(i + .5)/N, Rr + 1.5); hi += `M${H[0]} ${H[1] - 4}L${f(m[0])} ${f(m[1])}`; }
+    I.shell = svg('sc', `<radialGradient id="sc-g" cx=".5" cy="1" r="1.05"><stop offset="0" stop-color="#df8466"/><stop offset=".3" stop-color="#eba97f"/><stop offset=".6" stop-color="#f4d3a8"/><stop offset=".85" stop-color="#f9e9cf"/><stop offset="1" stop-color="#e9c193"/></radialGradient><clipPath id="sc-c"><path d="${d}"/></clipPath>`,
+      `<path d="M32 58L19 56.5L18.5 51L26 50Z" fill="#efd3b4" stroke="#c9946a" stroke-width="1"/><path d="M32 58L45 56.5L45.5 51L38 50Z" fill="#efd3b4" stroke="#c9946a" stroke-width="1"/>`
+      + `<path d="${d}" fill="url(#sc-g)"/><g clip-path="url(#sc-c)"><path d="${hi}" stroke="#fff" stroke-opacity=".8" stroke-width="2.4" fill="none"/><path d="${ribs}" stroke="#b5764a" stroke-opacity=".7" stroke-width="1.1" fill="none"/></g>`
+      + `<path d="${d}" fill="none" stroke="#a86f45" stroke-width="1.6" stroke-linejoin="round"/>`);
+  }
+  { // 몽돌
+    let dots = ''; seed = 11;
+    for (let i = 0; i < 70; i++){ const x = 9 + R()*46, y = 22 + R()*30; const nx = (x - 32)/24, ny = (y - 38)/17; if (nx*nx + ny*ny > .85) continue;
+      const dark = R() < .55; dots += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(.5 + R()*.8)}" fill="${dark ? '#6e665f' : '#efe9e1'}" opacity="${f(.45 + R()*.4)}"/>`; }
+    I.stone = svg('st', `<radialGradient id="st-g" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#d9d1c7"/><stop offset=".55" stop-color="#ada398"/><stop offset="1" stop-color="#7f766d"/></radialGradient>`,
+      `<path d="M8 44C6 32 16 17 30 15C44 13 56 24 58 38C60 50 50 55 34 55C18 55 9 52 8 44Z" fill="url(#st-g)"/>${dots}<path d="M17 25C22 19 29 18 34 19" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>`);
+  }
+  { // 전복
+    seed = 23; let rim = '', spots = ''; const n = 40;
+    for (let i = 0; i <= n; i++){ const a = i/n*Math.PI*2, r = 1 + (i % 2 ? .035 : -.01); rim += (i ? 'L' : 'M') + f(32 + 28.5*r*Math.cos(a)) + ' ' + f(32 + 21*r*Math.sin(a));
+      if (i % 2 === 0 && i < n) spots += `<circle cx="${f(32 + 25.5*Math.cos(a))}" cy="${f(32 + 18.3*Math.sin(a))}" r="${f(.9 + R()*.7)}" fill="#7b5a43"/>`; }
+    let frill = ''; const m = 26;
+    for (let i = 0; i <= m; i++){ const a = i/m*Math.PI*2, r = i % 2 ? 1 : .9; frill += (i ? 'L' : 'M') + f(32 + 20*r*Math.cos(a)*(1 - .12*Math.abs(Math.sin(a)))) + ' ' + f(32 + 13*r*Math.sin(a)); }
+    I.jb = svg('jb', `<radialGradient id="jb-s" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#f1e5d0"/><stop offset="1" stop-color="#c9b394"/></radialGradient><radialGradient id="jb-m" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#9c93a0"/><stop offset="1" stop-color="#4f4853"/></radialGradient><radialGradient id="jb-f" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#fbe6ae"/><stop offset="1" stop-color="#e2bd6c"/></radialGradient>`,
+      `<path d="${rim}Z" fill="url(#jb-s)" stroke="#a88e6c" stroke-width="1"/><path d="M57 22C62 30 61 39 56 45" stroke="#4f9a7a" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/>${spots}<path d="${frill}Z" fill="url(#jb-m)" stroke="#3b353e" stroke-width=".8"/><path d="M17 32Q32 20 47 32Q32 44 17 32Z" fill="url(#jb-f)"/>`);
+  }
+  { // 멍게
+    seed = 31; const sp = [[22,22],[33,19],[43,24],[17,33],[28,30],[39,33],[48,35],[21,44],[32,42],[43,46],[27,53],[38,54],[15,24]]; let knobs = '';
+    for (const [x, y] of sp){ const r = 3.2 + R()*1.4; knobs += `<circle cx="${x}" cy="${y}" r="${f(r)}" fill="url(#mg-k)"/><circle cx="${x - .6}" cy="${y - 1.4}" r="1.2" fill="#ffe0bb"/>`; }
+    I.mg = svg('mg', `<linearGradient id="mg-b" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#b8361a"/><stop offset=".55" stop-color="#df6a2a"/><stop offset="1" stop-color="#f5bd84"/></linearGradient><radialGradient id="mg-k" cx=".4" cy=".3" r=".7"><stop offset="0" stop-color="#ffb26a"/><stop offset="1" stop-color="#e2672b"/></radialGradient>`,
+      `<path d="M32 12C46 12 54 26 52 40C50 53 42 59 32 59C22 59 13 53 12 40C11 26 18 12 32 12Z" fill="url(#mg-b)"/><g transform="rotate(-18 23 12)"><rect x="18.5" y="4" width="9" height="11" rx="3.5" fill="#d9592a"/></g><g transform="rotate(16 41 13)"><rect x="36.5" y="6" width="9" height="10" rx="3.5" fill="#e06a30"/></g>${knobs}`);
+  }
+  { // 미역
+    const blade = (bx, by, ang, L, W, col, dark) => { const pts = 14, top = [], bot = [];
+      for (let i = 0; i <= pts; i++){ const t = i/pts, w = W*Math.sin(Math.PI*Math.min(1, t*1.05))*(1 - t*.35), rf = 1 + .35*Math.sin(t*20 + bx), sway = Math.sin(t*3)*L*.12; top.push([t*L, sway - w*rf]); bot.push([t*L, sway + w*(2 - rf)*.8]); }
+      const c = Math.cos(ang), s = Math.sin(ang), tr = ([x, y]) => `${f(bx + x*c - y*s)} ${f(by + x*s + y*c)}`;
+      let d = 'M' + tr(top[0]); for (let i = 1; i <= pts; i++) d += 'L' + tr(top[i]); for (let i = pts; i >= 0; i--) d += 'L' + tr(bot[i]);
+      return `<path d="${d}Z" fill="${col}" stroke="${dark}" stroke-width=".7"/>`; };
+    const B = [[32,44,-2.6,20,5,'#4c8f2a','#2f6a1a'],[33,30,-.5,18,4.5,'#4c8f2a','#2f6a1a'],[34,14,-2.3,15,4,'#4c8f2a','#2f6a1a'],[30,53,-.4,20,5,'#79b83a','#4d8a24'],[34,38,-2.7,19,5,'#8cc84a','#5a9a2e'],[32,24,-.6,17,4.5,'#9ad257','#5f9f32'],[35,8,-1.2,9,3.2,'#a6dc63','#64a535'],[33,18,-2.9,14,4,'#8cc84a','#5a9a2e']];
+    let body = ''; B.forEach((b, i) => { if (i === 3) body += `<path d="M30 62C27 50 36 42 33 30C31 20 36 12 34 3" stroke="#3f7a22" stroke-width="2.6" fill="none" stroke-linecap="round"/>`; body += blade(...b); });
+    I.my = svg('my', '', body);
+  }
+  { // 해삼
+    seed = 53; let sp = '', dots = '';
+    for (let i = 0; i < 18; i++){ const x = 8 + i*2.9, y = 41 - Math.sin((x - 5)/54*Math.PI)*17; sp += `<path d="M${f(x - 1.4)} ${f(y + 1)}L${f(x)} ${f(y - 4 - R()*2)}L${f(x + 1.4)} ${f(y + 1)}Z" fill="#f2d3c6" stroke="#c9826c" stroke-width=".5"/>`; }
+    for (let i = 0; i < 18; i++) dots += `<circle cx="${f(10 + R()*44)}" cy="${f(30 + R()*10)}" r="${f(.8 + R()*.7)}" fill="#fff4ee" opacity=".85"/>`;
+    I.hs = svg('hs', `<linearGradient id="hs-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8331f"/><stop offset=".5" stop-color="#cf5f45"/><stop offset=".78" stop-color="#ecc0b0"/><stop offset="1" stop-color="#fffaf6"/></linearGradient>`,
+      `${sp}<path d="M5 41C7 29 22 23 34 24C47 25 59 31 59 39C60 46 54 48 48 46C41 43 34 42 27 43C19 44 11 49 7 47C5 46 4.6 44 5 41Z" fill="url(#hs-g)"/>${dots}`);
+  }
+  { // 성게
+    seed = 67; const spine = (a, r0, L, w, col) => { const c = Math.cos(a), s = Math.sin(a), x0 = 32 + c*r0, y0 = 32 + s*r0;
+      return `<path d="M${f(x0 - s*w)} ${f(y0 + c*w)}L${f(32 + c*(r0 + L))} ${f(32 + s*(r0 + L))}L${f(x0 + s*w)} ${f(y0 - c*w)}Z" fill="${col}"/>`; };
+    let back = '', front = '';
+    for (let i = 0; i < 64; i++) back += spine(i/64*Math.PI*2 + R()*.08, 8, 19 + R()*11, 1.25, i % 3 ? '#1d1b22' : '#34313b');
+    for (let i = 0; i < 28; i++) front += spine(R()*Math.PI*2, 3 + R()*5, 10 + R()*9, 1.1, R() < .5 ? '#2c2932' : '#47434f');
+    I.sg = svg('sg', `<radialGradient id="sg-g" cx=".38" cy=".32" r=".7"><stop offset="0" stop-color="#5a5564"/><stop offset="1" stop-color="#0f0d13"/></radialGradient>`, `${back}<circle cx="32" cy="32" r="13" fill="url(#sg-g)"/>${front}`);
+  }
+  return I;
+})();
+let n = 0;
+document.querySelectorAll('[data-ic]').forEach(e => { const k = ++n; e.innerHTML = ICONS[e.dataset.ic].replace(/(id="|url\(#)([a-z]{2})-/g, `$1$2${k}-`); });
+</script>
+</body>
+</html>

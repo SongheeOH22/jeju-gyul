@@ -159,6 +159,8 @@
   @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   .opt small{font-size:11.5px;opacity:.7}
   .opt:disabled{opacity:.45;cursor:not-allowed}
+  #guideLink{display:block;margin:12px auto 0;width:max-content;max-width:100%;padding:8px 14px;border-radius:999px;background:#fff3e2;border:1px solid #f1d9b8;color:#a0561a;font-size:13px;text-decoration:none;text-align:center}
+  #guideLink:hover{background:#ffe9cc}
   #netBtn{display:block;margin:10px auto 0;border:0;background:none;font-size:12px;color:#a8743c;text-decoration:underline;cursor:pointer}
   #netBox{position:fixed;left:12px;bottom:12px;z-index:20;padding:10px 12px;font-size:12px;display:none;max-width:min(360px,92vw)}
   #netBox.show{display:block}
@@ -321,6 +323,7 @@
     <div class="label">따시조끼 색깔</div>
     <div class="row swatches" id="vestRow"></div>
     <button id="startBtn">귤밭으로 들어가기 🍊</button>
+    <a id="guideLink" href="guide.html" target="_blank" rel="noopener">📖 놀이 안내서 보기 (서핑·물질·정자·함께하기…)</a>
     <button id="netBtn" type="button">🔧 연결 상태 보기</button>
     <div class="keys">WASD·방향키 이동 · Shift 달리기<br>마우스 드래그로 시점 · E 또는 Space로 행동</div>
   </div>
@@ -2450,7 +2453,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-9';
+const PAGE_VER = 'gh-11';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3363,7 +3366,7 @@ $('#wishOk').onclick = () => {
 $('#wishText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('#wishOk').click(); } if (e.key === 'Escape') closeWish(); });
 
 // ================= 귤밭 게시판 (모닥불 쪽, 귤밭 돌담 앞) =================
-const BOARD = new THREE.Vector3(-10.5, 0, 4.7), BOARD_RY = .32;
+const BOARD = new THREE.Vector3(-11.73, 0, 4.26), BOARD_RY = .2;   // "제주 귤밭" 팻말 왼쪽에 나란히
 const NOTE_COLS = ['#fff3a6', '#ffd6df', '#cfeeff', '#d6f3c4', '#ffdcbc'];
 const BOARD_KEY = 'jejuGyulBoard', BOARD_DEL = 'jejuGyulBoardDel', BOARD_MINE = 'jejuGyulBoardMine', BOARD_HIDE = 'jejuGyulBoardHide';
 const PIN_TEXT = '제주 귤밭 쉼터에 오신 걸 환영해요 🍊\n귤 따기 · 정자에서 쉬기 · 모닥불 · 물질하기 · 고양이와 강아지 쓰다듬기를 즐겨 보세요. 서로 다정한 말만 남겨요!';
