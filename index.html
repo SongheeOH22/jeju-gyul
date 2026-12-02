@@ -724,7 +724,7 @@ const PAL = {
   light:    [col('#fff4e4'), col('#ffa070'), col('#8ea6dc')],
   hemiSky:  [col('#cfe9ff'), col('#f7a690'), col('#3a4a80')],
   hemiGnd:  [col('#7d9c5c'), col('#4a3a63'), col('#161a2a')],
-  ocean:    [col('#2a8fc0'), col('#6e5a9c'), col('#172447')],
+  ocean:    [col('#2aa6bd'), col('#6670a6'), col('#17293f')],
   oceanSpec:[col('#ffffff'), col('#ffb27a'), col('#9fb4ff')],
   cloud:    [col('#ffffff'), col('#ffb7a0'), col('#39436a')],
   cloudEm:  [col('#93a9c0'), col('#a14d74'), col('#121833')],
@@ -832,15 +832,119 @@ pathStrip(31,-18,41,-18,2.2);
 }
 
 // ================= Ocean =================
-const oceanMat = new THREE.MeshPhongMaterial({color: 0x2a8fc0, specular: 0xffffff, shininess: 70, flatShading: true, transparent: true, opacity: .8, depthWrite: false});
-const oceanFarMat = new THREE.MeshPhongMaterial({color: 0x1d6f99, specular: 0x222222, shininess: 20});
+// 바다 결: 잔물결(노멀맵) + 레이스 같은 흰 거품(에미시브맵) — 둘 다 이어 붙여도 티 안 나게 그려요
+const oceanRippleCv = (() => {
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), r = mulberry32(909);
+  const H = new Float32Array(N*N), comps = [];
+  for (let k = 0; k < 22; k++){ const big = k < 8, m = big ? 6 : 22; let ax = Math.round((r() - .5)*m), ay = Math.round((r() - .5)*m); if (!ax && !ay) ax = 2; comps.push([ax, ay, r()*6.28, (big ? 1 : .55)/Math.hypot(ax, ay)]); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ let h = 0; for (const [ax, ay, ph, w] of comps) h += Math.sin((ax*x + ay*y)/N*6.2832 + ph)*w; H[y*N + x] = h; }
+  const img = g.createImageData(N, N), at = (x, y) => H[((y + N) % N)*N + ((x + N) % N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const dx = (at(x + 1, y) - at(x - 1, y))*5, dy = (at(x, y + 1) - at(x, y - 1))*5, l = Math.hypot(dx, dy, 1), o = (y*N + x)*4;
+    img.data[o] = (-dx/l*.5 + .5)*255; img.data[o + 1] = (-dy/l*.5 + .5)*255; img.data[o + 2] = (1/l*.5 + .5)*255; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); return cv;
+})();
+const oceanFoamCv = (() => {
+  // 소용돌이치듯 휘어진 레이스 거품 (사진처럼): 이어 붙일 수 있는 물결 함수를 비틀어 가는 흰 선을 만들어요
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), r = mulberry32(4242);
+  const mk = (n, m) => { const c = []; for (let k = 0; k < n; k++){ let ax = Math.round((r() - .5)*m), ay = Math.round((r() - .5)*m); if (!ax && !ay) ax = 1; c.push([ax, ay, r()*6.28, 1/Math.sqrt(Math.hypot(ax, ay))]); } return c; };
+  const F = (c, x, y) => { let h = 0, ws = 0; for (const [ax, ay, ph, w] of c){ h += Math.sin((ax*x + ay*y)/N*6.2832 + ph)*w; ws += w; } return h/ws; };
+  const c1 = mk(6, 8), c2 = mk(6, 8), c3 = mk(7, 10), cm = mk(4, 4), cf = mk(6, 10);
+  const img = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const wx = x + 34*F(c1, x, y), wy = y + 34*F(c2, x, y);
+    const q = F(c3, wx, wy)*9;
+    const vein = Math.pow(1 - Math.abs(Math.sin(q*3.1416)), 5);                 // 가는 레이스 선
+    const vein2 = Math.pow(1 - Math.abs(Math.sin(q*1.5708 + 1.3)), 14)*.8;
+    const mask = clamp((F(cm, x, y)*.5 + .5 - .25)/.5, 0, 1);                  // 거품이 모이는 띠
+    const fill = clamp((F(cf, wx, wy)*.5 + .5 - .52)/.3, 0, 1)*.8;            // 하얗게 부서진 덩어리
+    const v = clamp((vein + vein2)*(.25 + .75*mask) + fill*mask, 0, 1);
+    const o = (y*N + x)*4; img.data[o] = img.data[o + 1] = img.data[o + 2] = v*255; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // 살짝 번진 물보라 느낌 더하기
+  const cp = document.createElement('canvas'); cp.width = cp.height = N; cp.getContext('2d').drawImage(cv, 0, 0);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.filter = 'blur(2px)';
+  for (const [ox, oy] of [[0,0],[-N,0],[N,0],[0,-N],[0,N]]) g.drawImage(cp, ox, oy);
+  g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  return cv;
+})();
+const oceanRippleTex = new THREE.CanvasTexture(oceanRippleCv), oceanFoamTex = new THREE.CanvasTexture(oceanFoamCv);
+[oceanRippleTex, oceanFoamTex].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(52, 17); });
+const oceanMat = new THREE.MeshPhongMaterial({color: 0x2a7fb0, specular: 0xffffff, shininess: 95, transparent: true, opacity: .88, depthWrite: false,
+  vertexColors: true, normalMap: oceanRippleTex, normalScale: new THREE.Vector2(.3, .3), emissive: new THREE.Color('#eafcff'), emissiveMap: oceanFoamTex, emissiveIntensity: 1});
+const oceanSelfLit = {value: .45};   // 물 자체가 맑게 빛나 보이도록 (그늘져도 거뭇해지지 않게)
+oceanMat.onBeforeCompile = sh => {
+  sh.uniforms.uSelfLit = oceanSelfLit;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFoam;\nvarying float vFoam;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFoam = aFoam;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFoam;\nuniform float uSelfLit;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .78, .82)*length(diffuseColor.rgb)*1.25, clamp(vFoam*.55, 0., .6));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.94, .97, .97), smoothstep(.6, 1.05, vFoam)*.55);')
+    .replace('#include <emissivemap_fragment>', `
+      #ifdef USE_EMISSIVEMAP
+        float fA = texture2D(emissiveMap, vUv).r, fB = texture2D(emissiveMap, vUv + vec2(.004, .005)).r;
+        float emb = clamp(.78 + (fA - fB)*3.2, .4, 1.4);   // 거품 결이 도드라져 보이게 (빛 받는 쪽 밝게, 반대쪽 어둡게)
+        totalEmissiveRadiance *= fA*emb;
+      #endif
+      totalEmissiveRadiance *= smoothstep(.05, 1., vFoam);
+      totalEmissiveRadiance += emissive*smoothstep(.55, 1.05, vFoam)*.75;`)
+    .replace('#include <envmap_fragment>', '#include <envmap_fragment>\noutgoingLight += diffuseColor.rgb*uSelfLit;');
+};
+const oceanFarMat = new THREE.MeshPhongMaterial({color: 0x1d6690, specular: 0x333333, shininess: 30, normalMap: oceanRippleTex, normalScale: new THREE.Vector2(.25, .25)});
 const oceanGeo = new THREE.PlaneGeometry(400, 130, 220, 116); oceanGeo.rotateX(-Math.PI/2); oceanGeo.translate(0, 0, 17 + 65);
-const ocean = new THREE.Mesh(oceanGeo, oceanMat); ocean.receiveShadow = true; scene.add(ocean);
+const ocean = new THREE.Mesh(oceanGeo, oceanMat); ocean.receiveShadow = false; scene.add(ocean);
 const oceanFar = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3000), oceanFarMat);
 oceanFar.rotation.x = -Math.PI/2; oceanFar.position.set(0, -3.2, 1515); scene.add(oceanFar);
 const oPos = oceanGeo.attributes.position;
 const oBX = new Float32Array(oPos.count), oBZ = new Float32Array(oPos.count);
 for (let i=0;i<oPos.count;i++){ oBX[i] = oPos.getX(i); oBZ[i] = oPos.getZ(i); }
+const OW = 221, OH = 117;   // 바다 격자 (220×116 칸)
+// 입체 거품: 몽글몽글한 물거품 덩어리(작은 공 여러 개를 합친 모양)를 물마루·물가·부서지는 파도 위에 띄워요
+const puffGeo = (() => {
+  const parts = [[0, 0, 0, 1], [.55, .05, .2, .72], [-.5, -.02, -.15, .78], [.1, .1, -.55, .6], [-.2, .06, .5, .62]];
+  const pos = [], nor = [], idx = []; let base = 0;
+  parts.forEach(([x, y, z, r2]) => {
+    const sg = new THREE.SphereGeometry(r2, 9, 6), p2 = sg.attributes.position, n2 = sg.attributes.normal;
+    for (let i = 0; i < p2.count; i++){ pos.push(p2.getX(i) + x, p2.getY(i) + y, p2.getZ(i) + z); nor.push(n2.getX(i), n2.getY(i), n2.getZ(i)); }
+    sg.index.array.forEach(v => idx.push(v + base)); base += p2.count;
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  return g;
+})();
+const PUFF_N = 900;
+const puffMat = new THREE.MeshLambertMaterial({color: 0xffffff, emissive: new THREE.Color('#bfeff0'), emissiveIntensity: .38, transparent: true, opacity: .93});
+const puffIM = new THREE.InstancedMesh(puffGeo, puffMat, PUFF_N); puffIM.frustumCulled = false; puffIM.count = 0; scene.add(puffIM);
+const _pd = new THREE.Object3D();
+function updatePuffs(time){
+  const cx = player.pos.x, cz = Math.max(player.pos.z, 18);
+  let n = 0;
+  for (let i = 0; i < oPos.count && n < PUFF_N; i++){
+    const f = oFoam[i]; if (f < .4) continue;
+    const x = oBX[i], z = oBZ[i]; if (Math.abs(x - cx) > 48 || z > cz + 55 || z > 110) continue;
+    const h1 = Math.abs(Math.sin(i*12.9898)*43758.5) % 1, h2 = Math.abs(Math.sin(i*78.233)*12345.6) % 1;
+    const k = f > .72 ? 2 : 1;
+    for (let j = 0; j < k && n < PUFF_N; j++){
+      const hx = j ? h2 : h1, hz = j ? h1 : h2;
+      const sz = (.12 + .32*(f - .4))*(.7 + .6*hx)*(1 + .12*Math.sin(time*2.6 + i*.7 + j));
+      const pz = z + (hz - .5)*1.05; _pd.position.set(x + (hx - .5)*1.7, Math.max(oH[i], sandH(pz)) + .03 + sz*.12, pz);
+      _pd.rotation.set(0, (hx + hz)*6.28, 0); _pd.scale.set(sz*1.4, sz*.42, sz); _pd.updateMatrix();
+      puffIM.setMatrixAt(n++, _pd.matrix);
+    }
+  }
+  puffIM.count = n; puffIM.instanceMatrix.needsUpdate = true;
+}
+const oFoam = new Float32Array(oPos.count), oH = new Float32Array(oPos.count);
+oceanGeo.setAttribute('aFoam', new THREE.BufferAttribute(oFoam, 1));
+{ // 얕은 곳은 청록빛, 멀수록 짙은 바다색
+  const cols = new Float32Array(oPos.count*3);
+  for (let i = 0; i < oPos.count; i++){
+    const z = oBZ[i], sh = clamp(1 - (z - 18)/16, 0, 1), dp = clamp((z - 30)/40, 0, 1);
+    cols[i*3] = lerp(.95, .82, dp) + sh*.08; cols[i*3 + 1] = lerp(1.05, .95, dp) + sh*.3; cols[i*3 + 2] = lerp(1.02, .98, dp) + sh*.06;
+  }
+  oceanGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+}
 function waveH(x, z, t){
   return 0.11*Math.sin(0.38*z - 1.25*t + 0.25*Math.sin(0.08*x + t*0.2))
        + 0.07*Math.sin(0.19*x + 0.8*t)
@@ -920,6 +1024,7 @@ function cypressSprayCanvas(seed){
   for (let i = 0; i < 260; i++){ const [x, y, t] = inside(1.03); if (r() < .3 - t*.25) continue; tuft(x, y, .7 + r()*.45, 84 + r()*12, 50 + r()*14, 33 + r()*16 + t*6); }
   return cv;
 }
+const cyp = {trees: [], cards: null, ims: [], core: null};
 const cypressTex = [11, 23, 37].map(sd => { const t = new THREE.CanvasTexture(cypressSprayCanvas(sd)); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; });
 {
   const pos = [];
@@ -941,6 +1046,7 @@ const cypressTex = [11, 23, 37].map(sd => { const t = new THREE.CanvasTexture(cy
   pos.forEach(([x,z],i) => {
     const s = rr(0.85,1.2), H = 9.2*s, R = 1.08*s, y0 = .9;
     d.position.set(x, y0, z); d.scale.set(R, H, R); d.rotation.set(0, rr(0,6), 0); d.updateMatrix(); core.setMatrixAt(i, d.matrix);
+    cyp.trees.push({base: new THREE.Vector3(x, y0, z), core: d.matrix.clone(), H, ph: rr(0, 6.28)});
     c.setHSL(.3, .45, rr(.1, .13)); core.setColorAt(i, c);
     d.position.set(x, .8, z); d.scale.set(s, 1, s); d.rotation.set(0,0,0); d.updateMatrix(); trunk.setMatrixAt(i, d.matrix);
     circles.push({x, z, r: .6});
@@ -954,14 +1060,15 @@ const cypressTex = [11, 23, 37].map(sd => { const t = new THREE.CanvasTexture(cy
       d.lookAt(p.x + lv.x, p.y + rr(-.15, .35), p.z + lv.z); d.rotateZ(rr(-.35, .35)); d.updateMatrix();
       const sz = rr(1.0, 1.45)*s*(1 - h*.5);
       const sun = clamp(.55 + .35*(lv.x*.5 + lv.z*.6 + .6) + h*.25, .5, 1.15);
-      cards[Math.floor(rr(0, 3))].push({m: d.matrix.clone().multiply(new THREE.Matrix4().makeScale(sz, sz*1.25, sz)), sun});
+      cards[Math.floor(rr(0, 3))].push({m: d.matrix.clone().multiply(new THREE.Matrix4().makeScale(sz, sz*1.25, sz)), sun, ti: i, h});
     }
   });
+  cyp.cards = cards; cyp.core = core;
   cards.forEach((list, v) => {
     const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lam(0xffffff, {map: cypressTex[v], alphaTest: .4, side: THREE.DoubleSide}), list.length);
     list.forEach((cd, i) => { im.setMatrixAt(i, cd.m); c.setHSL(rr(.2, .28), rr(.1, .25), clamp(.66*cd.sun*rr(.92, 1.05), .38, .9)); im.setColorAt(i, c); });
     im.customDepthMaterial = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: cypressTex[v], alphaTest: .4});
-    im.castShadow = true; im.receiveShadow = true; scene.add(im);
+    im.castShadow = true; im.receiveShadow = true; scene.add(im); cyp.ims[v] = im;
   });
   core.castShadow = trunk.castShadow = true; core.receiveShadow = true; scene.add(core, trunk);
 }
@@ -1115,7 +1222,7 @@ fruitMesh.castShadow = true;
   fruits.forEach((f,i) => { c.setHSL(rr(0.065, 0.09), 1, rr(0.5, 0.56)); fruitMesh.setColorAt(i, c); });
 }
 scene.add(fruitMesh);
-const _d = new THREE.Object3D();
+const _d = new THREE.Object3D(), _cm = new THREE.Matrix4();
 const treeSway = [];
 function setFruit(i, s){
   const f = fruits[i]; f.s = s;
@@ -2748,7 +2855,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-18';
+const PAGE_VER = 'gh-22';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3945,13 +4052,39 @@ function waveSpeed(z){ return z < 30 ? lerp(3.3, 5.3, clamp((z - 20)/10, 0, 1)) 
 function surfBump(x, z){
   let h = 0;
   for (const w of liveWaves){
-    const dx = (x - w.x)/30; if (dx*dx > 6) continue;
+    const dx = (x - w.x)/(w.sx || 30); if (dx*dx > 6) continue;
     const dz = z - w.z, q = dz/(dz > 0 ? 6.5 : 2.3 - w.a*.35); if (q*q > 9) continue;
     h += w.a*Math.exp(-dx*dx - q*q);
   }
   return h;
 }
-function surfaceY(x, z, time){ return waveH(x, z, time)*(1 + windF*.9) + (liveWaves.length ? surfBump(x, z) : 0); }
+function surfaceY(x, z, time){ return waveH(x, z, time)*(1 + windF*.3) + (liveWaves.length ? surfBump(x, z) : 0); }
+// 해변으로 밀려오는 진짜 파도 줄: 먼바다에서 너울로 와서 커지고, 하얗게 부서지며 거품을 끌고 들어와요
+const ambWaves = []; let ambNext = 1.5;
+function updateAmbientWaves(dt){
+  ambNext -= dt;
+  if (ambNext <= 0 && ambWaves.length < 3){
+    ambWaves.push({x: player.pos.x + rnd(-14, 14), z: 78, a: 0, A0: rnd(.42, .72), sx: rnd(48, 75), amb: true});
+    ambNext = rnd(4.2, 6.5);
+  }
+  for (let i = ambWaves.length - 1; i >= 0; i--){
+    const w = ambWaves[i];
+    w.z -= waveSpeed(w.z)*dt; w.a = 1.85*w.A0*waveShape(w.z)*(1 + windF*.12);
+    w.x += (player.pos.x - w.x)*(1 - Math.exp(-dt*.15));
+    if (w.z < 20.3) ambWaves.splice(i, 1);
+  }
+}
+// 파도가 만드는 흰 거품 (물마루 선 + 부서진 뒤 끌고 오는 하얀 물)
+function waveFoamAt(x, z){
+  let f = 0;
+  for (const w of liveWaves){
+    const dz = z - w.z; if (dz < -2.5 || dz > 9) continue;
+    const dx = (x - w.x)/((w.sx || 30)*.9); if (dx*dx > 4) continue;
+    const lat = Math.exp(-dx*dx), brk = clamp((w.a - .45)/.55, 0, 1), broken = clamp((31 - w.z)/6, 0, 1);
+    f += lat*(brk*Math.exp(-((dz + .25)**2)/.9)*1.1 + brk*broken*Math.exp(-(((dz - 2.4)/2.6)**2))*.95 + (1 - brk)*Math.exp(-((dz + .2)**2)/.6)*.35*clamp(w.a/.45, 0, 1));
+  }
+  return f;
+}
 function collectWaves(){
   liveWaves = [];
   if (player.surf) player.surf.waves.forEach(w => liveWaves.push(w));
@@ -3963,6 +4096,7 @@ function collectWaves(){
     }
   });
   if (liveWaves.length > 4) liveWaves.length = 4;
+  ambWaves.forEach(w => { if (liveWaves.length < 6) liveWaves.push(w); });
 }
 // 파도 꼭대기 거품 + 앞으로 말리는 물 입술(lip)
 const crestTex = (() => {
@@ -3973,7 +4107,7 @@ const crestTex = (() => {
 })();
 const LIP_N = 48, LIP_R = 7, LIP_W = 64;
 const crests = [];
-for (let i = 0; i < 4; i++){
+for (let i = 0; i < 6; i++){
   const geo = new THREE.PlaneGeometry(LIP_W, 2.2, LIP_N, 1); geo.rotateX(-Math.PI/2);
   const foam = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map: crestTex, transparent: true, depthWrite: false, opacity: .85}));
   foam.visible = false; foam.renderOrder = 3; foam.frustumCulled = false; scene.add(foam);
@@ -3997,14 +4131,14 @@ function updateCrests(time){
     c.foam.visible = show; c.lip.visible = show && w.a > .7; if (!show) return;
     const fp = c.foam.geometry.attributes.position;
     for (let k = 0; k < fp.count; k++){
-      const x = w.x + c.base[k*3], z = w.z + c.base[k*3 + 2] - .3;
+      const x = w.x + c.base[k*3]*((w.sx || 30)/30), z = w.z + c.base[k*3 + 2] - .3;
       fp.setXYZ(k, x, surfaceY(x, z, time) + .06, z);
     }
     fp.needsUpdate = true; c.foam.material.opacity = clamp(w.a*.6, 0, .9);
     if (!c.lip.visible) return;
     const big = clamp((w.a - .7)/1.0, 0, 1);
     for (let col = 0; col <= LIP_N; col++){
-      const dx = (col/LIP_N - .5)*LIP_W, x = w.x + dx, taper = Math.exp(-((dx/20)**2));
+      const wk = (w.sx || 30)/30, dx = (col/LIP_N - .5)*LIP_W*wk, x = w.x + dx, taper = Math.exp(-((dx/(20*wk))**2));
       const zc = w.z - .15, yc = surfaceY(x, zc, time), R = (.25 + .75*big)*w.a*.55*taper;
       for (let r = 0; r < LIP_R; r++){
         const th = r/(LIP_R - 1)*2.3*taper + .0001;
@@ -4031,7 +4165,7 @@ function surfSetPhase(ph){ const s = player.surf; if (!s) return; s.ph = ph; s.t
 function catchableWave(){
   const s = player.surf; if (!s) return null; const P = player.pos;
   let best = null, bd = 1e9;
-  for (const w of s.waves){ const dz = w.z - P.z; if (dz > -1.2 && dz < 6 && Math.abs(dz) < bd){ bd = Math.abs(dz); best = w; } }
+  for (const w of [...s.waves, ...ambWaves]){ const dz = w.z - P.z; if (dz > -1.2 && dz < 6 && Math.abs(dz) < bd){ bd = Math.abs(dz); best = w; } }
   return best;
 }
 function surfCmd(type){
@@ -4090,7 +4224,7 @@ function updateSurf(dt, time){
     turn(0); P.y = surfaceY(P.x, P.z, time) + .08 - .7*sc;
   } else if (s.ph === 'Q'){
     s.qT += dt; turn(Math.PI); P.z -= 1.5*dt; P.y = surfaceY(P.x, P.z, time) + .22*sc; bob();
-    if (s.waves.some(w => w.z < P.z - 1.6 && w.z > P.z - 2.6 && w.a > .5) && !catchableWave()){ surfSetPhase('W'); toast('파도를 놓쳤어요… 다음 파도를 기다려요 🌊', 2.6); }
+    if (s.qT > 1.2 && [...s.waves, ...ambWaves].some(w => w.z < P.z - 1.6 && w.z > P.z - 2.6 && w.a > .7) && !catchableWave()){ surfSetPhase('W'); toast('파도를 놓쳤어요… 다음 파도를 기다려요 🌊', 2.6); }
     if (P.z <= 20.8) endSurf(false);
   } else if (s.ph === 'B'){
     turn(Math.PI); P.z -= 2.8*clamp(s.t/.6, .3, 1)*dt; P.y = surfaceY(P.x, P.z, time) + .22*sc; bob();
@@ -4183,7 +4317,10 @@ function applyTOD(){
   scene.fog.far = lerp(650, 230, rainF); scene.fog.near = lerp(70, 25, rainF);
   L('light', sun.color); L('hemiSky', hemi.color); L('hemiGnd', hemi.groundColor);
   L('ocean', oceanMat.color); desat(oceanMat.color, rk*.7, .85); L('oceanSpec', oceanMat.specular);
-  oceanFarMat.color.copy(oceanMat.color).multiplyScalar(.78);
+  oceanFarMat.color.copy(oceanMat.color).multiplyScalar(.9);
+  oceanSelfLit.value = lerp(.45, .1, nightF)*(1 - rainF*.35);
+  oceanMat.emissiveIntensity = lerp(1, .22, nightF)*(1 - eveF*.15)*(1 - rainF*.3);
+  puffMat.emissiveIntensity = lerp(.38, .05, nightF);
   L('cloud', cloudMat.color); L('cloudEm', cloudMat.emissive); desat(cloudMat.color, rainF*.75, .78); desat(cloudMat.emissive, rainF*.6, .7);
   sunDirNow.copy(SDIR[seg]).lerp(SDIR[seg+1], t).normalize(); skyU.uSunDir.value.copy(sunDirNow);
   lightDirNow.copy(LDIR[seg]).lerp(LDIR[seg+1], t).normalize();
@@ -4290,13 +4427,28 @@ function update(dt, time){
 
   // --- ocean
   collectWaves(); updateCrests(time);
-  const waveAmp = 1 + windF*.9;
+  const waveAmp = 1 + windF*.3;
+  const hasW = liveWaves.length > 0;
   for (let i=0;i<oPos.count;i++){
     const x = oBX[i], z = oBZ[i];
     const fade = clamp(1 - (z - 115)/30, 0, 1) * clamp(1 - (Math.abs(x) - 165)/30, 0, 1);
-    oPos.setY(i, waveH(x, z, time) * fade * waveAmp + (liveWaves.length ? surfBump(x, z) : 0));
+    const wv = waveH(x, z, time) * fade * waveAmp, sb = hasW ? surfBump(x, z) : 0, h = wv + sb;
+    oH[i] = h; oPos.setY(i, h);
+    // 흰 거품: 물마루 · 바닷가 · 부서지는 서핑 파도
+    oFoam[i] = Math.min(1, .14 + clamp((wv - .12)/(.14 + .05*(1 - windF)), 0, 1)*(.35 + .15*windF) + clamp(1 - (z - 17)/3.2, 0, 1)*.85 + (hasW ? waveFoamAt(x, z) : 0));
   }
-  oPos.needsUpdate = true;
+  oPos.needsUpdate = true; oceanGeo.attributes.aFoam.needsUpdate = true;
+  { // 물결 모양대로 매끈한 음영 (격자 이웃으로 기울기 계산)
+    const nA = oceanGeo.attributes.normal, na = nA.array;
+    for (let iy = 0; iy < OH; iy++) for (let ix = 0; ix < OW; ix++){
+      const i = iy*OW + ix, il = ix > 0 ? i - 1 : i, ir = ix < OW - 1 ? i + 1 : i, iu = iy > 0 ? i - OW : i, idn = iy < OH - 1 ? i + OW : i;
+      const dhdx = (oH[ir] - oH[il])/((oBX[ir] - oBX[il]) || 1), dhdz = (oH[idn] - oH[iu])/((oBZ[idn] - oBZ[iu]) || 1);
+      const l = Math.hypot(dhdx, 1, dhdz); na[i*3] = -dhdx/l; na[i*3 + 1] = 1/l; na[i*3 + 2] = -dhdz/l;
+    }
+    nA.needsUpdate = true;
+  }
+  oceanRippleTex.offset.set((time*.012) % 1, (time*.02) % 1);
+  updateAmbientWaves(dt);
   const fz0 = 19.0 + Math.sin(time*.62)*.85;
   for (let i=0;i<fPos.count;i++){
     const x = fBX[i] + player.pos.x*0; const z = fz0 + fBZ[i] + Math.sin(x*.16 + time*.5)*.45 + Math.sin(x*.05)*.4;
@@ -4325,7 +4477,7 @@ function update(dt, time){
   }
   // --- wind: leaves & swaying trees
   leaves.forEach(l => {
-    l.m.visible = windF > .01; if (!l.m.visible) return;
+    l.m.visible = false; return;   // 날아다니는 잎은 없앴어요 (나무가 흔들리는 걸로만)
     l.o.x += l.sp*dt*(.6 + windF); if (l.o.x > 22) { l.o.x = -22; l.o.z = rnd(-20,20); l.o.y = rnd(.3,5); }
     l.m.position.set(player.pos.x + l.o.x, Math.max(.05, l.o.y + Math.sin(time*2 + l.ph)*.6), player.pos.z + l.o.z + Math.sin(time*1.3 + l.ph)*.8);
     l.m.rotation.set(time*3 + l.ph, time*2.1 + l.ph, time*1.7);
@@ -4333,9 +4485,11 @@ function update(dt, time){
   });
   if (windF > .001 || swayOn){
     swayOn = windF > .001;
+    // 바람결이 귤밭을 훑고 지나가듯: 위치에 따라 늦게 오는 돌풍 + 나무마다 살랑임
     trees.forEach((t,i) => {
-      const a = (Math.sin(time*1.6 + t.ph) + .5*Math.sin(time*2.9 + t.ph*2))*.05*windF;
-      treeSway[i] = {x: a + .03*windF, z: a*.35};
+      const gust = .55 + .45*Math.sin(time*.55 - t.x*.06 - t.z*.03);
+      const a = (Math.sin(time*1.7 + t.ph - t.x*.12) + .45*Math.sin(time*3.1 + t.ph*2))*.085*windF*gust;
+      treeSway[i] = {x: a + .07*windF*gust, z: a*.4};
     });
     canopyBlobs.forEach((b,i) => {
       const sw = treeSway[b.ti], h = b.c.y - .6;
@@ -4344,13 +4498,28 @@ function update(dt, time){
     });
     canopyIM.instanceMatrix.needsUpdate = true;
     leafCards.forEach(cd => {
-      const sw = treeSway[cd.ti], h = cd.p.y - .6, fl = Math.sin(time*7 + cd.p.x*3 + cd.p.z*2)*.06*windF;
-      _d.position.set(cd.p.x + sw.x*h, cd.p.y, cd.p.z + sw.z*h); _d.quaternion.copy(cd.q); _d.rotateX(fl); _d.scale.set(cd.s, cd.s, cd.s); _d.updateMatrix();
+      const sw = treeSway[cd.ti], h = cd.p.y - .6, fl = Math.sin(time*8 + cd.p.x*3 + cd.p.z*2)*.2*windF, fz = Math.sin(time*6.3 + cd.p.z*4)*.12*windF;
+      _d.position.set(cd.p.x + sw.x*h, cd.p.y - Math.abs(sw.x)*h*.15, cd.p.z + sw.z*h); _d.quaternion.copy(cd.q); _d.rotateX(fl); _d.rotateY(fz); _d.scale.set(cd.s, cd.s, cd.s); _d.updateMatrix();
       leafIMs[cd.v].setMatrixAt(cd.i, _d.matrix);
     });
     leafIMs.forEach(im => im.instanceMatrix.needsUpdate = true);
     fruits.forEach((f,i) => setFruit(i, f.s));
     fruitsDirty();
+    // 사이프러스: 밑동을 축으로 천천히 크게 휘청, 꼭대기 잎은 더 살랑
+    if (cyp.cards){
+      const tilts = cyp.trees.map(t => {
+        const gust = .5 + .5*Math.sin(time*.45 - t.base.x*.05 - t.base.z*.04);
+        const ax = (Math.sin(time*.9 + t.ph) + .35*Math.sin(time*2.3 + t.ph*1.7))*.045*windF*gust + .03*windF*gust;
+        const az = Math.sin(time*.7 + t.ph*1.3)*.018*windF;
+        return new THREE.Matrix4().makeTranslation(t.base.x, t.base.y, t.base.z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(az, 0, -ax))).multiply(new THREE.Matrix4().makeTranslation(-t.base.x, -t.base.y, -t.base.z));
+      });
+      cyp.trees.forEach((t, i) => { _cm.multiplyMatrices(tilts[i], t.core); cyp.core.setMatrixAt(i, _cm); });
+      cyp.core.instanceMatrix.needsUpdate = true;
+      cyp.cards.forEach((list, v) => {
+        list.forEach((cd, k) => { _cm.multiplyMatrices(tilts[cd.ti], cd.m); const fl = Math.sin(time*5 + k)*.06*windF*cd.h; _cm.elements[12] += fl; cyp.ims[v].setMatrixAt(k, _cm); });
+        cyp.ims[v].instanceMatrix.needsUpdate = true;
+      });
+    }
   }
 
   // --- fruit regrowth
