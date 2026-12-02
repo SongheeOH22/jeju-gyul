@@ -38,6 +38,7 @@
   #inv .row{display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.4}
   .ic{display:inline-block;width:1.3em;height:1.3em;vertical-align:-.32em;font-style:normal}
   .ic svg{width:100%;height:100%;display:block}
+  img.ic{object-fit:contain}
   #inv .row b{font-family:'Jua';font-weight:400;font-size:14px;color:var(--gyul-d);min-width:22px;text-align:right;display:inline-block;transition:transform .2s}
   #inv .row.bump b{transform:scale(1.4)}
   #tr{position:absolute;right:16px;top:16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 300px)}
@@ -632,17 +633,25 @@ const ICONS = (() => {
 
 let icSeq = 0;
 function iconSvg(k){ const n = ++icSeq; return ICONS[k].replace(/(id="|url\(#)([a-z]{2})-/g, `$1$2${n}-`); }
-function iconHTML(k){ return `<i class="ic">${iconSvg(k)}</i>`; }
+const iconPng = {};
+function iconHTML(k){ return iconPng[k] ? `<img class="ic" alt="" src="${iconPng[k]}">` : `<i class="ic">${iconSvg(k)}</i>`; }
 document.querySelectorAll('[data-ic]').forEach(e => { e.classList.add('ic'); e.innerHTML = iconSvg(e.dataset.ic); });
 const iconTexCache = {};
 function iconTex(k){
   if (iconTexCache[k]) return iconTexCache[k];
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const tex = new THREE.CanvasTexture(cv); tex.userData.keep = true;
   const img = new Image();
-  img.onload = () => { const g = cv.getContext('2d'); g.drawImage(img, 8, 8, 112, 112); tex.needsUpdate = true; };
+  img.onload = () => {
+    const g = cv.getContext('2d'); g.drawImage(img, 8, 8, 112, 112); tex.needsUpdate = true;
+    // 같은 그림을 작은 PNG로도 만들어, 기록판·알림에선 SVG 대신 가벼운 이미지로 보여요
+    const sm = document.createElement('canvas'); sm.width = sm.height = 64; sm.getContext("2d").drawImage(img, 0, 0, 64, 64);
+    iconPng[k] = sm.toDataURL('image/png');
+    document.querySelectorAll(`i.ic[data-ic="${k}"]`).forEach(e => { const im = document.createElement('img'); im.className = 'ic'; im.alt = ''; im.src = iconPng[k]; e.replaceWith(im); });
+  };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ICONS[k]);
   return iconTexCache[k] = tex;
 }
+Object.keys(ICONS).forEach(iconTex);   // 미리 다 만들어 둬요 (잡는 순간 끊기지 않게)
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const lerp = (a,b,t) => a + (b-a)*t;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
@@ -2343,7 +2352,7 @@ function updateBeach(dt, time){
       spawnPop(c.ic ? iconTex(c.ic) : c.e, new THREE.Vector3(P.x, .2, P.z + 1.2));
     }
     tewakFloat.position.y = Math.sin(time*1.8)*.06 + .02; tewakFloat.rotation.z = Math.sin(time*1.3)*.15;
-    if (d.t >= DIVE_DUR){ player.dive = null; P.set(d.x0, groundY(d.x0, d.z0), d.z0); tewakFloat.visible = false; ch.backTewak.visible = true; player.heading = player.targetHeading = Math.PI; cam.yaw = 0; }
+    if (d.t >= DIVE_DUR){ player.dive = null; P.set(d.x0, groundY(d.x0, d.z0), d.z0); tewakFloat.visible = false; ch.backTewak.visible = true; player.heading = player.targetHeading = Math.PI; }
   }
   updateSurf(dt, time);
   if (player.suit && !player.dive && !player.surf && P.z < 17.2){
@@ -2394,8 +2403,10 @@ function poseTargets(s, time, sc){
   else if (s.anim === 'eatg'){ t.AL = -1.05; t.AR = -1.05; t.ZL = -.38; t.ZR = .38; t.head = .15; t.headY = 0; }
   else if (s.anim === 'dive'){
     const u = s.animT, kick = Math.sin(time*9)*.35;
-    t.bodyX = u < 1 ? Math.PI/2*clamp(u/.6, 0, 1) : u < 1.6 ? Math.PI/2 + .6 : u < 4.3 ? Math.PI/2 + .08 : u < 5 ? Math.PI/2 - .45 : u < DIVE_DUR - .4 ? Math.PI/2 : 0;
-    if (u > .3 && u < DIVE_DUR - .4){ t.LL = kick; t.LR = -kick; t.AL = t.AR = u > 1.2 && u < 4.6 ? -3.0 : -2.6 + Math.sin(time*3)*.5; t.ZL = .15; t.ZR = -.15; t.head = -.5; t.torso = 0; }
+    t.bodyX = u < 1 ? Math.PI/2*clamp(u/.6, 0, 1) : u < 1.6 ? Math.PI/2 + .6 : u < 4.3 ? Math.PI/2 + .08 : u < 5 ? Math.PI/2 - .45 : u < 5.45 ? lerp(Math.PI/2 - .45, .15, (u - 5)/.45) : u < DIVE_DUR - .35 ? .45 : 0;
+    if (u > .3 && u < 5){ t.LL = kick; t.LR = -kick; t.AL = t.AR = u > 1.2 && u < 4.6 ? -3.0 : -2.6 + Math.sin(time*3)*.5; t.ZL = .15; t.ZR = -.15; t.head = -.5; t.torso = 0; }
+    else if (u >= 5 && u < 5.6){ t.AR = -2.9; t.ZR = -.2; t.AL = -.9 + Math.sin(time*5)*.4; t.ZL = .35; t.LL = kick*.5; t.LR = -kick*.5; t.head = -.15; }   // 잡은 걸 번쩍!
+    else if (u >= 5.6 && u < DIVE_DUR - .35){ const sw = Math.sin(time*4.5); t.AL = t.AR = -1.3 + sw*.6; t.ZL = .5 + sw*.25; t.ZR = -.5 - sw*.25; t.LL = kick*.6; t.LR = -kick*.6; t.head = -.25; }
     if (typeof s.py === 'number') t.rootY = s.py;
   }
   else if (s.anim && s.anim.startsWith('surf')){
@@ -2453,7 +2464,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-11';
+const PAGE_VER = 'gh-12';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3580,11 +3591,11 @@ function startDive(){
   if (player.suit !== 1){ player.suit = 1; charSetSuit(ch, 1); }
   ch.backTewak.visible = false;
   const x0 = player.pos.x, z0 = player.pos.z;
-  player.dive = {t: 0, x0, z0, zf: Math.min(z0 + 8.5, 32), caught: false, splash1: false, bubT: 0};
+  player.dive = {t: 0, x0, z0, zf: Math.min(z0 + 7, 30), caught: false, splash1: false, bubT: 0};
   tewakFloat.visible = true; tewakFloat.position.set(x0 + .4, 0, z0 + 2.6);
   toast('해녀복으로 갈아입고, 테왁을 띄워 바다로! 🤿', 2.4);
 }
-const DIVE_DUR = 7.2;
+const DIVE_DUR = 7.0;
 function diveState(d){
   const t = d.t, e = u => u*u*(3 - 2*u);
   let z, y, h = 0, dep = Math.max(sandH(d.zf) + .45, -1.45);
@@ -3592,7 +3603,8 @@ function diveState(d){
   else if (t < 1.6){ const u = e((t - 1.0)/.6); z = d.z0 + 2.4 + u*.8; y = lerp(-.18, dep, u); }
   else if (t < 4.3){ const u = (t - 1.6)/2.7; z = lerp(d.z0 + 3.2, d.zf, e(u)); y = dep + Math.sin(t*2.2)*.08; }
   else if (t < 5.0){ const u = e((t - 4.3)/.7); z = d.zf; y = lerp(dep, -.18, u); }
-  else { const u = e(clamp((t - 5.0)/2.2, 0, 1)); z = lerp(d.zf, d.z0, u); y = lerp(-.18, groundY(d.x0, d.z0), clamp((u - .7)/.3, 0, 1)); h = Math.PI; }
+  else if (t < 5.45){ const u = e((t - 5.0)/.45); z = d.zf; y = lerp(-.18, .05, u); h = Math.PI*u; }   // 잡자마자 쑥 올라와서 고개·어깨를 내밀어요
+  else { const u = e(clamp((t - 5.45)/1.55, 0, 1)); z = lerp(d.zf, d.z0, u); y = lerp(.05, groundY(d.x0, d.z0), clamp((u - .55)/.45, 0, 1)); h = Math.PI; }
   return {z, y: Math.max(y, sandH(z) + .28), h};
 }
 
