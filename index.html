@@ -152,6 +152,16 @@
   .sw{border:2px solid transparent;background:#fff;border-radius:14px;padding:6px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;transition:all .15s}
   .sw img{width:48px;height:48px;border-radius:50%;box-shadow:inset 0 0 0 3px #fff,0 2px 6px rgba(0,0,0,.18);border:3px solid #fbf8f0}
   .sw.on{border-color:var(--gyul);background:#fff6ea}
+  .swatches.s5{grid-template-columns:repeat(5,1fr);margin-top:8px}
+  .swatches.s5 .sw img{width:38px;height:38px}
+  .dots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .dots.d6{grid-template-columns:repeat(6,1fr)}
+  .dot{border:2px solid transparent;background:#fff;border-radius:12px;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;transition:all .15s;cursor:pointer}
+  .dot i{display:block;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 2px 5px rgba(0,0,0,.16);border:2px solid #fff}
+  .dot.on{border-color:var(--gyul);background:#fff6ea}
+  .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#f6ead8;border-radius:12px;padding:4px}
+  .seg3 button{border:0;border-radius:9px;padding:8px 4px;background:transparent;font-family:'Jua';font-size:14px;color:#7a5a40;cursor:pointer}
+  .seg3 button.on{background:#fff;color:var(--gyul-d);box-shadow:0 2px 6px rgba(120,70,20,.15)}
   #nickInput{width:100%;border:0;border-radius:12px;padding:12px 14px;font-family:'Jua';font-size:17px;background:#fff;box-shadow:inset 0 0 0 2px #f3dfc2;outline:none;color:#4a3426}
   #nickInput:focus{box-shadow:inset 0 0 0 2px var(--gyul)}
   #nickInput.bad{box-shadow:inset 0 0 0 2px #e5534b;animation:shake .35s}
@@ -307,7 +317,7 @@
   <div class="panel glass">
     <div class="kicker">제주 · 바닷가 귤밭</div>
     <h1>오늘 하루,<br>귤밭에서 쉬어가요</h1>
-    <p class="sub">벙거지 모자, 목장갑, 따시조끼에 장화까지 챙겼어요.</p>
+    <p class="sub">모자부터 장화까지, 오늘의 귤밭 차림을 골라요.</p>
     <div class="label">들어가는 방법</div>
     <div class="row" id="modeRow">
       <button class="opt" data-m="solo"><span class="emo">🌿</span><b>혼자 둘러보기</b><small>나만의 조용한 귤밭</small></button>
@@ -323,6 +333,13 @@
     </div>
     <div class="label">따시조끼 색깔</div>
     <div class="row swatches" id="vestRow"></div>
+    <div class="label">벙거지 모자</div>
+    <div class="dots" id="hatRow"></div>
+    <div class="label">팔토시</div>
+    <div class="seg3" id="slvPatRow"></div>
+    <div class="row swatches s5" id="slvColRow"></div>
+    <div class="label">장화</div>
+    <div class="dots d6" id="bootRow"></div>
     <button id="startBtn">귤밭으로 들어가기 🍊</button>
     <a id="guideLink" href="guide.html" target="_blank" rel="noopener">📖 놀이 안내서 보기 (서핑·물질·정자·함께하기…)</a>
     <button id="netBtn" type="button">🔧 연결 상태 보기</button>
@@ -639,7 +656,7 @@ document.querySelectorAll('[data-ic]').forEach(e => { e.classList.add('ic'); e.i
 const iconTexCache = {};
 function iconTex(k){
   if (iconTexCache[k]) return iconTexCache[k];
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const tex = new THREE.CanvasTexture(cv); tex.userData.keep = true;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const tex = new THREE.CanvasTexture(cv); tex._keep = true;
   const img = new Image();
   img.onload = () => {
     const g = cv.getContext('2d'); g.drawImage(img, 8, 8, 112, 112); tex.needsUpdate = true;
@@ -1149,6 +1166,62 @@ const vestTex = vestCanvases.map(cv => {
 });
 const pocketTex = vestCanvases.map(cv => { const t = new THREE.CanvasTexture(cv); t.repeat.set(.3,.3); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
 
+// ================= 모자 · 팔토시 · 장화 고르기 =================
+const LOOK_NAMES = {pink: '딸기우유', ivory: '아이보리', gyul: '감귤', brown: '브라운', black: '블랙', navy: '네이비'};
+const HAT_OPTS = ['pink', 'ivory', 'gyul', 'brown', 'black'];
+const HAT_COL = {pink: ['#f6bfcd', '#d98aa0'], ivory: ['#d8c7a0', '#8b7a55'], gyul: ['#f59a2e', '#c0650d'], brown: ['#8d5f3f', '#55351f'], black: ['#2f2f34', '#77777f']};
+const SLV_PATS = ['plain', 'check', 'flower'], SLV_PAT_NAMES = {plain: '민무늬', check: '체크무늬', flower: '꽃무늬'};
+const SLV_OPTS = ['pink', 'ivory', 'gyul', 'brown', 'black'];
+const SLV_BASE = {pink: '#f7c3d0', ivory: '#f1e7d2', gyul: '#f7931e', brown: '#8a5a3b', black: '#2c2c30'};
+const SLV_RIM = {pink: '#e99bb0', ivory: '#d6c7a8', gyul: '#cf6f0c', brown: '#5e3a23', black: '#4a4a52'};
+// 체크: [굵은 띠, 가는 선]
+const SLV_CHECK = {pink: ['rgba(255,255,255,.55)', '#e07f9a'], ivory: ['rgba(150,105,70,.32)', '#f08a24'], gyul: ['rgba(255,240,210,.5)', '#a84f06'],
+  brown: ['rgba(222,186,140,.42)', '#f3cf96'], black: ['rgba(215,215,225,.3)', '#f08a24']};
+// 꽃무늬: [꽃 색들, 꽃술, 잎]
+const SLV_FLOWER = {pink: [['#ffffff', '#e9547a', '#fff3a8'], '#ffcf3d', '#79b064'], ivory: [['#f28fa8', '#f7931e', '#8fb8e8'], '#ffcf3d', '#7fae5e'],
+  gyul: [['#fff3dc', '#ffe066', '#d9342b'], '#8a4a0c', '#3f8a3a'], brown: [['#f6e3c3', '#f7a8b8', '#ffd36a'], '#e0893a', '#b9cf7e'],
+  black: [['#e8423a', '#ffffff', '#ffd34d', '#f59ab0'], '#ffd34d', '#4f9a5a']};
+const BOOT_OPTS = ['pink', 'ivory', 'gyul', 'brown', 'navy', 'black'];
+const BOOT_COL = {pink: ['#f2a6ba', '#f9cad6'], ivory: ['#e9dfc8', '#f7f0e2'], gyul: ['#f28a1c', '#ffb25c'], brown: ['#74472b', '#9c6c49'], navy: ['#27354f', '#3c4d6b'], black: ['#222226', '#44444b']};
+const DEFAULT_LOOK = {h: 'ivory', a: 'plain', ac: 'ivory', b: 'navy'};
+function sleeveCanvas(pat, cc){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = SLV_BASE[cc]; g.fillRect(0, 0, 128, 128);
+  if (pat === 'check'){
+    const [band, line] = SLV_CHECK[cc];
+    g.fillStyle = band; for (let k = 0; k < 4; k++){ g.fillRect(k*32 + 4, 0, 14, 128); g.fillRect(0, k*32 + 4, 128, 14); }
+    g.fillStyle = line; for (let k = 0; k < 4; k++){ g.fillRect(k*32 + 26, 0, 2, 128); g.fillRect(0, k*32 + 26, 128, 2); }
+  } else if (pat === 'flower'){
+    const [fl, ctr, leaf] = SLV_FLOWER[cc], r = mulberry32(SLV_OPTS.indexOf(cc)*31 + 7);
+    const pts = []; let n = 0; for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) pts.push([gx*32 + (gy % 2)*16 + 8 + (r() - .5)*10, gy*32 + 12 + (r() - .5)*10, fl[(n++ + gy) % fl.length], r()*6.28, .68 + r()*.3]);
+    const draw = (x, y, c, a, sz) => {
+      g.save(); g.translate(x, y); g.rotate(a); g.scale(sz, sz);
+      g.fillStyle = leaf; [-1, 1].forEach(s2 => { g.beginPath(); g.ellipse(s2*9, 7, 6, 2.6, s2*.7, 0, 6.29); g.fill(); });
+      g.fillStyle = c; for (let k = 0; k < 5; k++){ const t = k*1.2566; g.beginPath(); g.arc(Math.cos(t)*5, Math.sin(t)*5, 4.6, 0, 6.29); g.fill(); }
+      g.fillStyle = ctr; g.beginPath(); g.arc(0, 0, 2.8, 0, 6.29); g.fill();
+      g.restore();
+    };
+    pts.forEach(([x, y, c, a, sz]) => { for (const dx of [-128, 0, 128]) for (const dy of [-128, 0, 128]) if (x + dx > -20 && x + dx < 148 && y + dy > -20 && y + dy < 148) draw(x + dx, y + dy, c, a, sz); });
+    g.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 26; i++){ g.beginPath(); g.arc(r()*128, r()*128, 1.1, 0, 6.29); g.fill(); }
+  } else {
+    g.fillStyle = 'rgba(0,0,0,.05)'; for (let k = 0; k < 8; k++) g.fillRect(0, k*16, 128, 2);   // 은은한 골지 결
+  }
+  return cv;
+}
+const sleeveTexCache = {};
+function sleeveTex(pat, cc){
+  const k = pat + '.' + cc; if (sleeveTexCache[k]) return sleeveTexCache[k];
+  const t = new THREE.CanvasTexture(sleeveCanvas(pat, cc)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1);
+  return sleeveTexCache[k] = t;
+}
+function cleanLook(o){
+  o = o || {};
+  return {h: HAT_OPTS.includes(o.h) ? o.h : DEFAULT_LOOK.h, a: SLV_PATS.includes(o.a) ? o.a : DEFAULT_LOOK.a,
+    ac: SLV_OPTS.includes(o.ac) ? o.ac : DEFAULT_LOOK.ac, b: BOOT_OPTS.includes(o.b) ? o.b : DEFAULT_LOOK.b};
+}
+const lookKey = l => [l.h, l.a, l.ac, l.b].join('.');
+const lookFromKey = k => { const [h, a, ac, b] = String(k || '').split('.'); return cleanLook({h, a, ac, b}); };
+
 // ================= Character =================
 const M = {
   skin: lam('#f7d4b8'), black: lam('#232229'), pants: lam('#55535a'),
@@ -1203,15 +1276,17 @@ function buildTewak(g, r){
 }
 function makeCharacter(){
   const ch = {};
-  const VM = {vest: lam(0xffffff, {map: vestTex[0], side: THREE.DoubleSide}), pocket: lam(0xffffff, {map: pocketTex[0]})};
+  const VM = {vest: lam(0xffffff, {map: vestTex[0], side: THREE.DoubleSide}), pocket: lam(0xffffff, {map: pocketTex[0]}),
+    hat: lam('#d8c7a0', {side: THREE.DoubleSide}), hatBand: lam('#8b7a55'), boot: new THREE.MeshPhongMaterial({color: '#27354f', shininess: 80, specular: 0x444444}), bootRim: lam('#3c4d6b'),
+    sleeve: lam(0xffffff, {map: sleeveTex('plain', 'ivory')}), sleeveRim: lam('#d6c7a8')};
   ch.root = new THREE.Group(); scene.add(ch.root);
   ch.body = new THREE.Group(); ch.root.add(ch.body);
   function makeLeg(s){
     const g = new THREE.Group(); g.position.set(s*.105, .78, 0); ch.body.add(g);
     mesh(new THREE.CylinderGeometry(.1,.092,.46,12), M.pants, 0,-.2,0,g);
-    mesh(new THREE.CylinderGeometry(.112,.106,.38,14), M.boot, 0,-.58,0,g);
-    const rim = mesh(new THREE.TorusGeometry(.108,.02,6,18), M.bootRim, 0,-.39,0,g); rim.rotation.x = Math.PI/2;
-    const toe = mesh(new THREE.SphereGeometry(.106,12,8), M.boot, 0,-.72,.07,g); toe.scale.set(1,.55,1.3);
+    mesh(new THREE.CylinderGeometry(.112,.106,.38,14), VM.boot, 0,-.58,0,g);
+    const rim = mesh(new THREE.TorusGeometry(.108,.02,6,18), VM.bootRim, 0,-.39,0,g); rim.rotation.x = Math.PI/2;
+    const toe = mesh(new THREE.SphereGeometry(.106,12,8), VM.boot, 0,-.72,.07,g); toe.scale.set(1,.55,1.3);
     mesh(new THREE.BoxGeometry(.2,.04,.33), M.sole, 0,-.765,.04,g);
     return g;
   }
@@ -1245,6 +1320,9 @@ function makeCharacter(){
   function makeArm(s){
     const g = new THREE.Group(); g.position.set(s*.255,.52,0); T.add(g);
     mesh(new THREE.CylinderGeometry(.07,.062,.46,12), M.black, 0,-.23,0,g);
+    // 팔토시
+    mesh(new THREE.CylinderGeometry(.077,.073,.25,16), VM.sleeve, 0,-.3,0,g);
+    [-.18, -.42].forEach(y => { const rr = mesh(new THREE.TorusGeometry(y > -.3 ? .076 : .072, .013, 6, 18), VM.sleeveRim, 0, y, 0, g); rr.rotation.x = Math.PI/2; });
     mesh(new THREE.CylinderGeometry(.068,.072,.08,12), M.glove, 0,-.46,0,g);
     const line = mesh(new THREE.TorusGeometry(.07,.01,5,14), M.gloveLine, 0,-.43,0,g); line.rotation.x = Math.PI/2;
     const hand = mesh(new THREE.SphereGeometry(.082,12,10), M.glove, 0,-.55,0,g); hand.scale.set(1,1.2,.85);
@@ -1288,20 +1366,21 @@ function makeCharacter(){
   // bucket hat (벙거지)
   {
     const hat = new THREE.Group(); hat.rotation.x = -.08; Hd.add(hat);
-    mesh(new THREE.CylinderGeometry(.2,.252,.2,28), M.hat, 0,.22,0,hat);
-    mesh(new THREE.CylinderGeometry(.252,.385,.08,32,1,true), M.hat, 0,.09,0,hat);
-    mesh(new THREE.CylinderGeometry(.254,.258,.045,28,1,true), M.hatBand, 0,.145,0,hat);
+    mesh(new THREE.CylinderGeometry(.2,.252,.2,28), VM.hat, 0,.22,0,hat);
+    mesh(new THREE.CylinderGeometry(.252,.385,.08,32,1,true), VM.hat, 0,.09,0,hat);
+    mesh(new THREE.CylinderGeometry(.254,.258,.045,28,1,true), VM.hatBand, 0,.145,0,hat);
   }
   ch.VM = VM;
   // ---- 해녀복 (hidden until worn)
-  ch.parts = {vest: [], boots: [], pants: [], gloves: [], gloveLines: [], hat: []};
+  ch.parts = {vest: [], boots: [], pants: [], gloves: [], gloveLines: [], hat: [], sleeves: []};
   ch.root.traverse(o => { if (!o.isMesh) return; const m = o.material;
     if (m === VM.vest || m === VM.pocket || m === M.trim) ch.parts.vest.push(o);
-    else if (m === M.boot || m === M.bootRim || m === M.sole) ch.parts.boots.push(o);
+    else if (m === VM.boot || m === VM.bootRim || m === M.sole) ch.parts.boots.push(o);
+    else if (m === VM.sleeve || m === VM.sleeveRim) ch.parts.sleeves.push(o);
     else if (m === M.pants) ch.parts.pants.push(o);
     else if (m === M.glove) ch.parts.gloves.push(o);
     else if (m === M.gloveLine) ch.parts.gloveLines.push(o);
-    else if (m === M.hat || m === M.hatBand) ch.parts.hat.push(o); });
+    else if (m === VM.hat || m === VM.hatBand) ch.parts.hat.push(o); });
   ch.suitParts = [];
   const sp = m => { m.visible = false; ch.suitParts.push(m); return m; };
   const hood = sp(mesh(new THREE.SphereGeometry(.268, 24, 16, 0, Math.PI*2, 0, Math.PI*.64), SUIT_MAT, 0, 0, 0, ch.head)); hood.rotation.x = -.42;
@@ -1343,7 +1422,7 @@ function charSetSuit(c, mode){
   mode = mode === true ? 1 : (mode | 0); if ((c.suit | 0) === mode) return; c.suit = mode;
   const on = mode > 0;
   c.parts.vest.forEach(m => m.visible = !on); c.parts.boots.forEach(m => m.visible = !on); c.parts.hat.forEach(m => m.visible = !on);
-  c.parts.gloveLines.forEach(m => m.visible = !on);
+  c.parts.gloveLines.forEach(m => m.visible = !on); c.parts.sleeves.forEach(m => m.visible = !on);
   c.parts.pants.forEach(m => m.material = mode === 1 ? SUIT_MAT : mode === 2 ? SURF_MAT : M.pants);
   c.parts.black.forEach(m => m.material = mode === 2 ? SURF_MAT : M.black);
   c.parts.gloves.forEach(m => m.material = on ? M.skin : M.glove);
@@ -1355,9 +1434,17 @@ function charSetGender(c, g){ c.gender = g; c.hairF.visible = g === 'f' && c.sui
 function charSetVest(c, i){ i = clamp(i|0, 0, 3); c.VM.vest.map = vestTex[i]; c.VM.pocket.map = pocketTex[i]; c.VM.vest.needsUpdate = c.VM.pocket.needsUpdate = true; }
 const ch = makeCharacter();
 const player = {pos: new THREE.Vector3(0,0,7), heading: 0, targetHeading: 0, speed: 0, sitting: false,
-  gender: 'f', vest: 0, phase: 0, pickT: 0, whistleT: 0, cool: 0};
+  gender: 'f', vest: 0, look: Object.assign({}, DEFAULT_LOOK), phase: 0, pickT: 0, whistleT: 0, cool: 0};
 function setGender(g){ player.gender = g; charSetGender(ch, g); }
 function setVest(i){ player.vest = i; charSetVest(ch, i); }
+function charSetLook(c, l){
+  l = cleanLook(l); const k = lookKey(l); if (c.lookK === k) return; c.lookK = k;
+  const V = c.VM;
+  V.hat.color.set(HAT_COL[l.h][0]); V.hatBand.color.set(HAT_COL[l.h][1]);
+  V.sleeve.map = sleeveTex(l.a, l.ac); V.sleeve.needsUpdate = true; V.sleeveRim.color.set(SLV_RIM[l.ac]);
+  V.boot.color.set(BOOT_COL[l.b][0]); V.bootRim.color.set(BOOT_COL[l.b][1]);
+}
+function setLook(patch){ player.look = cleanLook(Object.assign({}, player.look, patch)); charSetLook(ch, player.look); }
 setGender('f'); setVest(0);
 
 // ================= Dolphins =================
@@ -2362,7 +2449,7 @@ function updateBeach(dt, time){
   bubbles.forEach(b => { if (b.life <= 0) return; b.life -= dt*.6; b.s.position.y += b.v*dt; b.s.position.x += Math.sin(time*6 + b.v*9)*.003;
     b.s.material.opacity = Math.min(.8, b.life*1.2); if (b.s.position.y > .05 || b.life <= 0){ b.life = 0; b.s.visible = false; } });
   for (let i=pops.length-1;i>=0;i--){ const p = pops[i]; p.t += dt; p.sp.position.set(p.base.x, p.base.y + .9 + p.t*.7, p.base.z); p.sp.material.opacity = Math.min(1, 2.4 - p.t);
-    if (p.t > 2.4){ scene.remove(p.sp); if (!p.sp.material.map.userData.keep) p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); } }
+    if (p.t > 2.4){ scene.remove(p.sp); if (!p.sp.material.map._keep) p.sp.material.map.dispose(); p.sp.material.dispose(); pops.splice(i, 1); } }
 }
 
 // ================= Pose (shared by me and friends) =================
@@ -2464,7 +2551,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-12';
+const PAGE_VER = 'gh-14';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -2623,7 +2710,7 @@ function updateModeCard(){
 function syncModeButtons(){ document.querySelectorAll('#modeRow .opt').forEach(x => x.classList.toggle('on', x.dataset.m === playMode)); }
 document.querySelectorAll('#modeRow .opt').forEach(b => b.onclick = () => { if (b.disabled) return; playMode = b.dataset.m; syncModeButtons(); });
 syncModeButtons();
-const PRESENCE_OFF = {su: null, py: null, x: null, z: null, h: null, sp: null, r: null, st: null, ci: null, a: null, at: null, g: null, v: null, sel: null, pk: null, nm: null, bd: null, bx: null, sw: null};
+const PRESENCE_OFF = {su: null, py: null, x: null, z: null, h: null, sp: null, r: null, st: null, ci: null, a: null, at: null, g: null, v: null, lk: null, sel: null, pk: null, nm: null, bd: null, bx: null, sw: null};
 let presOn = false;
 let presAcc = 0;
 function sendPresence(dt){
@@ -2640,7 +2727,7 @@ function sendPresence(dt){
     su: player.suit | 0, py: player.dive || player.surf ? Math.round(player.pos.y*100)/100 : null,
     sw: player.surf && player.surf.waves.length ? player.surf.waves.slice(0, 2).flatMap(w => [Math.round(w.x*10)/10, Math.round(w.z*10)/10, Math.round(w.a*100)/100]) : null,
     a: player.dive ? 'dive' : player.surf ? 'surf' + player.surf.ph : a ? a.kind + (a.side ? (a.side > 0 ? 'L' : 'R') : '') : (player.pickT > 0 ? 'pick' : (player.waveT > 0 ? 'wave' : null)), at: player.dive ? Math.round(player.dive.t*10)/10 : player.surf ? Math.round(player.surf.t*10)/10 : a ? Math.round(a.t*10)/10 : null,
-    g: player.gender, v: player.vest, sel: selecting ? 1 : 0, pk: myPicks.slice(-10), nm: myNick || null, ...bdPatch,
+    g: player.gender, v: player.vest, lk: lookKey(player.look), sel: selecting ? 1 : 0, pk: myPicks.slice(-10), nm: myNick || null, ...bdPatch,
   }).then(() => { netInfo.presOk++; }).catch(e => { netInfo.presErr = (e && e.code) || String(e); });
 }
 const myTag = new THREE.Sprite(new THREE.SpriteMaterial({transparent: true, depthWrite: false, depthTest: false}));
@@ -2672,6 +2759,7 @@ function updateTogether(dt, time){
     r.speed = lerp(r.speed, clamp(+st.sp || 0, 0, 12), 1 - Math.exp(-dt*8));
     const g = st.g === 'm' ? 'm' : 'f'; if (g !== r.g){ r.g = g; charSetGender(r.c, g); }
     const v = clamp(st.v | 0, 0, 3); if (v !== r.v){ r.v = v; charSetVest(r.c, v); }
+    if (st.lk !== r.lk){ r.lk = st.lk; charSetLook(r.c, lookFromKey(st.lk)); }
     const rest = ['pavilion', 'lie', 'rock', 'fire', 'bed'].includes(st.r) ? st.r : null;
     const su = clamp(st.su | 0, 0, 2); charSetSuit(r.c, su); if (r.c.backTewak) r.c.backTewak.visible = su === 1 && st.a !== 'dive';
     const surfA = typeof st.a === 'string' && /^surf[PWQREXB]$/.test(st.a) ? st.a : null;
@@ -3038,6 +3126,48 @@ VESTS.forEach((v,i) => {
   b.onclick = () => { setVest(i); vestRow.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x===b)); };
   vestRow.appendChild(b);
 });
+// 모자 · 팔토시 · 장화
+function dotRow(el, opts, cols, cur, onPick){
+  el.textContent = '';
+  opts.forEach(k => {
+    const b = document.createElement('button'); b.className = 'dot' + (k === cur ? ' on' : ''); b.type = 'button';
+    const i = document.createElement('i'); i.style.background = cols(k); b.appendChild(i); b.appendChild(document.createTextNode(LOOK_NAMES[k]));
+    b.onclick = () => { onPick(k); el.querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); };
+    el.appendChild(b);
+  });
+}
+function renderSleeveColors(){
+  const el = $('#slvColRow'); el.textContent = '';
+  SLV_OPTS.forEach(k => {
+    const b = document.createElement('button'); b.className = 'sw' + (k === player.look.ac ? ' on' : ''); b.type = 'button';
+    const img = document.createElement('img'); img.alt = ''; img.src = sleeveCanvas(player.look.a, k).toDataURL();
+    b.appendChild(img); b.appendChild(document.createTextNode(LOOK_NAMES[k]));
+    b.onclick = () => { setLook({ac: k}); el.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); };
+    el.appendChild(b);
+  });
+}
+function renderLookUI(){
+  dotRow($('#hatRow'), HAT_OPTS, k => HAT_COL[k][0], player.look.h, k => setLook({h: k}));
+  dotRow($('#bootRow'), BOOT_OPTS, k => BOOT_COL[k][0], player.look.b, k => setLook({b: k}));
+  const seg = $('#slvPatRow'); seg.textContent = '';
+  SLV_PATS.forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = SLV_PAT_NAMES[k]; b.classList.toggle('on', k === player.look.a);
+    b.onclick = () => { setLook({a: k}); seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderSleeveColors(); };
+    seg.appendChild(b);
+  });
+  renderSleeveColors();
+}
+// 지난번 옷차림 기억하기
+try {
+  const saved = JSON.parse(localStorage.getItem('jejuGyulLook') || 'null');
+  if (saved){
+    setLook(saved);
+    if (saved.g === 'm' || saved.g === 'f'){ setGender(saved.g); document.querySelectorAll('#genderRow .opt').forEach(x => x.classList.toggle('on', x.dataset.g === saved.g)); }
+    if (Number.isInteger(saved.v) && saved.v >= 0 && saved.v < VESTS.length){ setVest(saved.v); vestRow.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', +x.dataset.v === saved.v)); }
+  }
+} catch(e){}
+charSetLook(ch, player.look);
+renderLookUI();
 document.querySelectorAll('#genderRow .opt').forEach(b => b.onclick = () => {
   setGender(b.dataset.g); document.querySelectorAll('#genderRow .opt').forEach(x => x.classList.toggle('on', x===b));
 });
@@ -3054,7 +3184,7 @@ $('#startBtn').onclick = () => {
   myNick = nk; $('#nickInput').value = nk;
   try { localStorage.setItem('jejuGyulMode', playMode); } catch(e){}
   const modeMsg = playMode === 'together' && room && roomReady ? (activePeerCount() ? `함께하는 귤밭이에요. 지금 ${activePeerCount()}명이 먼저 와 있어요 👥` : '함께하는 귤밭이에요. 친구가 오면 여기서 만나요 👥') : '혼자 조용히 둘러보는 귤밭이에요 🌿';
-  try { localStorage.setItem('jejuGyulNick', nk); } catch(e){}
+  try { localStorage.setItem('jejuGyulNick', nk); localStorage.setItem('jejuGyulLook', JSON.stringify(Object.assign({g: player.gender, v: player.vest}, player.look))); } catch(e){}
   initAudio();
   selecting = false; entered = true; $('#select').classList.add('hide'); $('#hud').classList.add('on');
   if (!started){
