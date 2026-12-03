@@ -811,20 +811,41 @@ for (let i=0;i<18;i++){
 function sandH(z){ return z < 18.5 ? 0.03 : 0.03 - (z-18.5)*0.13; }
 function groundY(x, z){ return z >= 4 ? sandH(z) : 0; }
 
+// 잔디 바닥 결: 짧은 풀잎이 촘촘히 겹친 그림 (이어 붙여도 티 안 나게)
+const grassGroundCv = (() => {
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), r = mulberry32(2024);
+  g.fillStyle = '#5f8f36'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 60; i++){ g.fillStyle = `rgba(${70 + r()*40},${100 + r()*40},${30 + r()*20},.35)`; const x = r()*N, y = r()*N, rad = 20 + r()*50; for (const [ox, oy] of [[0,0],[-N,0],[N,0],[0,-N],[0,N]]){ g.beginPath(); g.arc(x + ox, y + oy, rad, 0, 6.29); g.fill(); } }
+  for (let i = 0; i < 7000; i++){   // 풀잎
+    const x = r()*N, y = r()*N, h = 6 + r()*10, lean = (r() - .5)*6, t = r();
+    const hue = 78 + r()*30, lit = 22 + t*30;
+    g.strokeStyle = `hsl(${hue}, ${45 + r()*20}%, ${lit}%)`; g.lineWidth = .9 + r()*1.2; g.lineCap = 'round';
+    for (const [ox, oy] of [[0,0],[-N,0],[N,0],[0,-N],[0,N]]){ if (x + ox < -20 || x + ox > N + 20 || y + oy < -20 || y + oy > N + 20) continue;
+      g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + lean*.3, y + oy - h*.6, x + ox + lean, y + oy - h); g.stroke(); }
+  }
+  for (let i = 0; i < 90; i++){ const x = r()*N, y = r()*N; g.fillStyle = r() < .5 ? 'rgba(255,255,240,.85)' : 'rgba(255,220,90,.85)'; g.beginPath(); g.arc(x, y, 1.6, 0, 6.29); g.fill(); }   // 작은 들꽃 점
+  for (let i = 0; i < 400; i++){ g.fillStyle = 'rgba(90,70,40,.25)'; g.fillRect(r()*N, r()*N, 1.5, 1.5); }   // 흙 알갱이
+  return cv;
+})();
+const grassGroundTex = new THREE.CanvasTexture(grassGroundCv); grassGroundTex.wrapS = grassGroundTex.wrapT = THREE.RepeatWrapping;
+grassGroundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 { // grass
   const g = new THREE.PlaneGeometry(900, 460, 90, 46); g.rotateX(-Math.PI/2); g.translate(0, 0, -220);
-  const c = [], base = col('#7cab4c'), tmp = new THREE.Color();
+  const c = [], tmp = new THREE.Color();
   for (let i=0;i<g.attributes.position.count;i++){
-    tmp.copy(base).offsetHSL(rr(-0.02,0.02), rr(-0.05,0.05), rr(-0.05,0.04));
+    tmp.setHSL(.25 + rr(-.02, .02), rr(.15, .3), rr(.78, .92));   // 넓은 얼룩 (밝고 어두운 잔디 띠)
     c.push(tmp.r,tmp.g,tmp.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c,3));
-  const m = new THREE.Mesh(g, lam(0xffffff, {vertexColors:true})); m.receiveShadow = true; scene.add(m);
+  const tx = grassGroundTex.clone(); tx.needsUpdate = true; tx.repeat.set(900/3.2, 460/3.2);
+  const m = new THREE.Mesh(g, lam(0xffffff, {vertexColors:true, map: tx})); m.receiveShadow = true; scene.add(m);
 }
 { // orchard floor
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 46), lam('#6d9a3f'));
+  const tx = grassGroundTex.clone(); tx.needsUpdate = true; tx.repeat.set(64/3.2, 46/3.2);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 46), lam('#e4f0d0', {map: tx}));
   m.rotation.x = -Math.PI/2; m.position.set(0, 0.008, -21); m.receiveShadow = true; scene.add(m);
 }
+
 { // sand slope
   const g = new THREE.PlaneGeometry(900, 56, 1, 112); g.rotateX(-Math.PI/2); g.translate(0,0,32);
   const p = g.attributes.position, c = [], dry = col('#f1dfb2'), wet = col('#c9b38a'), t = new THREE.Color();
@@ -2902,7 +2923,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-25';
+const PAGE_VER = 'gh-27';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
