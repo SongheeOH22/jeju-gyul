@@ -105,6 +105,12 @@
   .modal .btns{display:flex;gap:8px;margin-top:14px}
   .modal .btns button{flex:1;border:0;border-radius:12px;padding:12px;font-family:'Jua';font-size:16px;background:#fff}
   .modal .btns button.pri{background:linear-gradient(180deg,#ffa143,#f27a0c);color:#fff}
+  .modal .btns button:disabled{opacity:.45;cursor:default}
+  .modal .card.game{width:420px;position:relative}
+  .modal .card.game canvas{display:block;width:100%;max-width:380px;margin:0 auto;border-radius:16px;touch-action:none;cursor:grab;background:linear-gradient(180deg,#fff8ec,#f6e6cc)}
+  .modal .card.game canvas:active{cursor:grabbing}
+  .modal .gh{min-height:2.6em;font-size:14px;opacity:.85}
+  .gx{position:absolute;right:12px;top:10px;border:0;background:rgba(0,0,0,.06);width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer;color:#6a5040}
   #boardCard{width:460px;max-height:92vh;display:flex;flex-direction:column}
   #boardList{flex:1;min-height:120px;max-height:48vh;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;border-radius:14px;background:#c99a62 radial-gradient(rgba(90,55,20,.18) 1px,transparent 1.4px) 0 0/9px 9px;box-shadow:inset 0 0 0 5px #8a5a32}
   #boardList .note{position:relative;padding:14px 10px 8px;border-radius:3px;box-shadow:0 2px 5px rgba(60,35,10,.28);font-size:14px;line-height:1.45;color:#4a3524;word-break:break-all;min-height:74px;display:flex;flex-direction:column}
@@ -306,6 +312,20 @@
     <div id="boardColors"></div>
   </div>
   <div class="btns"><button id="boardClose">닫기</button><button class="pri" id="boardOk">붙이기 📌</button></div>
+</div></div>
+<div class="modal" id="peelModal"><div class="card glass game">
+  <button class="gx" id="peelClose" type="button" aria-label="닫기">✕</button>
+  <div class="mt">🍊 귤 까먹기</div>
+  <div class="ms gh" id="peelHint"></div>
+  <canvas id="peelCv" width="360" height="300"></canvas>
+  <div class="btns"><button id="peelQuick" type="button">간편하게 먹기</button><button class="pri" id="peelEat" type="button" disabled>냠냠 먹기 🍊</button></div>
+</div></div>
+<div class="modal" id="teaModal"><div class="card glass game">
+  <button class="gx" id="teaClose" type="button" aria-label="닫기">✕</button>
+  <div class="mt">🍵 귤차 우리기</div>
+  <div class="ms gh" id="teaHint"></div>
+  <canvas id="teaCv" width="360" height="320"></canvas>
+  <div class="btns"><button id="teaQuick" type="button">간편하게 마시기</button><button class="pri" id="teaDrink" type="button" disabled>호로록 마시기 🍵</button></div>
 </div></div>
 <div class="modal" id="letterModal"><div id="letterCard">
   <div class="stamp">🍊</div>
@@ -831,6 +851,33 @@ pathStrip(31,-18,41,-18,2.2);
   m.position.set(-60, -2, -470); m.scale.set(1.3,1,1); scene.add(m);
 }
 
+// 현무암: 회색 바탕에 크고 작은 숨구멍이 송송 뚫린 결
+const basaltCv = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'), r = mulberry32(321);
+  g.fillStyle = '#8a857f'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 16000; i++){ const v = 95 + r()*75 | 0; g.fillStyle = `rgba(${v},${v - 3},${v - 6},.5)`; g.fillRect(r()*512, r()*512, 1.6, 1.6); }   // 거친 알갱이
+  for (let i = 0; i < 2000; i++){   // 숨구멍
+    const x = r()*512, y = r()*512, rad = r() < .93 ? .6 + r()*1.5 : 2.2 + r()*2.8;
+    g.fillStyle = 'rgba(38,35,33,.72)'; g.beginPath(); g.ellipse(x, y, rad*(1 + r()*.6), rad, r()*3, 0, 6.29); g.fill();
+    g.fillStyle = 'rgba(200,195,188,.35)'; g.beginPath(); g.arc(x - rad*.4, y - rad*.5, rad*.45, 0, 6.29); g.fill();   // 구멍 가장자리 밝은 테
+  }
+  for (let i = 0; i < 1400; i++){ g.fillStyle = 'rgba(215,210,200,.45)'; g.fillRect(r()*512, r()*512, 1.2, 1.2); }
+  return cv;
+})();
+const basaltTex = new THREE.CanvasTexture(basaltCv); basaltTex.wrapS = basaltTex.wrapT = THREE.RepeatWrapping; basaltTex.repeat.set(2, 2);
+const basaltMat = new THREE.MeshPhongMaterial({color: 0xffffff, map: basaltTex, bumpMap: basaltTex, bumpScale: .035, shininess: 4, specular: 0x111111});
+const basaltDark = new THREE.MeshPhongMaterial({color: 0xbfb8b0, map: basaltTex, bumpMap: basaltTex, bumpScale: .035, shininess: 4, specular: 0x111111});
+// 울퉁불퉁한 현무암 덩어리 모양 (꼭짓점을 위치 기준으로 흔들어서, 면이 갈라지지 않게)
+const basaltRockGeo = (() => {
+  const g = new THREE.DodecahedronGeometry(1, 1), pa = g.attributes.position;
+  const hsh = (x, y, z) => { const v = Math.sin(x*127.1 + y*311.7 + z*74.7)*43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i < pa.count; i++){
+    const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), k = .82 + hsh(Math.round(x*100), Math.round(y*100), Math.round(z*100))*.32;
+    pa.setXYZ(i, x*k, y*k*.92, z*k);
+  }
+  g.computeVertexNormals(); return g;
+})();
+const wallBasaltMat = new THREE.MeshPhongMaterial({color: 0xffffff, map: basaltTex, bumpMap: basaltTex, bumpScale: .06, shininess: 3, specular: 0x0c0c0c, flatShading: true});
 // ================= Ocean =================
 // 바다 결: 잔물결(노멀맵) + 레이스 같은 흰 거품(에미시브맵) — 둘 다 이어 붙여도 티 안 나게 그려요
 const oceanRippleCv = (() => {
@@ -960,8 +1007,8 @@ for (let i=0;i<fPos.count;i++){ fBX[i] = fPos.getX(i); fBZ[i] = fPos.getZ(i); }
 
 // beach rocks (Jeju basalt)
 {
-  const rockMat = lam('#34302f', {flatShading:true});
-  const geo = new THREE.DodecahedronGeometry(1, 0);
+  const rockMat = new THREE.MeshPhongMaterial({color: 0x6a6460, map: basaltTex, bumpMap: basaltTex, bumpScale: .06, shininess: 6, specular: 0x151515, flatShading: true});
+  const geo = basaltRockGeo;
   const spots = [[-38,-24, 14,26, 14],[24,46, 13,25, 12],[-70,-50,16,28,8],[55,75,15,28,8]];
   spots.forEach(([x0,x1,z0,z1,n]) => {
     for (let i=0;i<n;i++){
@@ -991,12 +1038,12 @@ const WALLS = [
       items.push([lerp(ax,bx,t) + rr(-.08,.08), 0.24 + L*0.34 + rr(-.05,.05), lerp(az,bz,t) + rr(-.1,.1), rr(.27,.4)]);
     }
   });
-  const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0), lam(0xffffff,{flatShading:true}), items.length);
+  const im = new THREE.InstancedMesh(basaltRockGeo, wallBasaltMat, items.length);
   const d = new THREE.Object3D(), c = new THREE.Color();
   items.forEach((it,i) => {
     d.position.set(it[0], it[1], it[2]); d.rotation.set(rr(0,6),rr(0,6),rr(0,6));
     d.scale.set(it[3]*rr(1,1.3), it[3]*rr(.8,1), it[3]*rr(.9,1.2)); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
-    c.setHSL(0.05, 0.05, rr(0.17, 0.27)); im.setColorAt(i, c);
+    c.setHSL(rr(.03, .08), rr(.02, .06), rr(.36, .5)); im.setColorAt(i, c);   // 검은 현무암 (질감 그림이 밝아서 어둡게 물들여요)
   });
   im.castShadow = im.receiveShadow = true; scene.add(im);
 }
@@ -1248,22 +1295,18 @@ fruitsDirty();
 }
 
 // ================= Dolhareubang =================
-// 현무암: 회색 바탕에 크고 작은 숨구멍이 송송 뚫린 결
-const basaltCv = (() => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'), r = mulberry32(321);
-  g.fillStyle = '#8a857f'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 16000; i++){ const v = 95 + r()*75 | 0; g.fillStyle = `rgba(${v},${v - 3},${v - 6},.5)`; g.fillRect(r()*512, r()*512, 1.6, 1.6); }   // 거친 알갱이
-  for (let i = 0; i < 2000; i++){   // 숨구멍
-    const x = r()*512, y = r()*512, rad = r() < .93 ? .6 + r()*1.5 : 2.2 + r()*2.8;
-    g.fillStyle = 'rgba(38,35,33,.72)'; g.beginPath(); g.ellipse(x, y, rad*(1 + r()*.6), rad, r()*3, 0, 6.29); g.fill();
-    g.fillStyle = 'rgba(200,195,188,.35)'; g.beginPath(); g.arc(x - rad*.4, y - rad*.5, rad*.45, 0, 6.29); g.fill();   // 구멍 가장자리 밝은 테
-  }
-  for (let i = 0; i < 1400; i++){ g.fillStyle = 'rgba(215,210,200,.45)'; g.fillRect(r()*512, r()*512, 1.2, 1.2); }
-  return cv;
-})();
-const basaltTex = new THREE.CanvasTexture(basaltCv); basaltTex.wrapS = basaltTex.wrapT = THREE.RepeatWrapping; basaltTex.repeat.set(2, 2);
-const basaltMat = new THREE.MeshPhongMaterial({color: 0xffffff, map: basaltTex, bumpMap: basaltTex, bumpScale: .035, shininess: 4, specular: 0x111111});
-const basaltDark = new THREE.MeshPhongMaterial({color: 0xbfb8b0, map: basaltTex, bumpMap: basaltTex, bumpScale: .035, shininess: 4, specular: 0x111111});
+const HAREUBANGS = [];
+const NOSE_MSGS = ['돌하르방 코를 쓱- 만졌어요. 좋은 일이 생길 거래요 ✨', '코가 반들반들… 많은 사람이 소원을 빌고 갔나 봐요', '돌하르방이 빙그레 더 웃는 것 같아요 😊', '코를 만지면 복이 온대요. 오늘 귤 농사도 잘될 거예요 🍊', '뭉툭한 코가 햇볕에 데워져 따뜻해요'];
+function touchNose(hb){
+  if (player.anim) return;
+  player.anim = {kind: 'nose', t: 0, dur: 1.6};
+  player.targetHeading = Math.atan2(hb.x - player.pos.x, hb.z - player.pos.z);
+  hb.glow = 1.4; tone(880, .25, .5, 'sine', .05, 1320); tone(1320, .4, .6, 'triangle', .03, 1760);
+  setTimeout(() => spawnPop('✨', new THREE.Vector3(hb.x, 2.6, hb.z + .5)), 450);
+  inv.nose = (inv.nose || 0) + 1;
+  toast(NOSE_MSGS[(inv.nose - 1) % NOSE_MSGS.length], 2.8);
+}
+function updateHareubangs(dt){ HAREUBANGS.forEach(hb => { if (hb.glow > 0){ hb.glow = Math.max(0, hb.glow - dt); hb.noseMat.emissiveIntensity = Math.min(1, hb.glow)*.55; } }); }
 function dolhareubang(x, z){
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
   const st = basaltMat, st2 = basaltDark;
@@ -1301,7 +1344,9 @@ function dolhareubang(x, z){
     const lid = mesh(new THREE.TorusGeometry(.1, .025, 6, 14, Math.PI), st2, sd*.155, 2.57, .38, g); lid.scale.set(1.35, .8, .8);
     const brow = mesh(new THREE.SphereGeometry(.1, 10, 6), st, sd*.16, 2.66, .34, g); brow.scale.set(1.6, .35, .6);
   });
-  const nose = mesh(new THREE.SphereGeometry(.12, 14, 10), st, 0, 2.43, .41, g); nose.scale.set(1.15, 1.0, .85);   // 뭉툭한 코
+  // 뭉툭한 코: 사람들이 하도 만져서 반들반들해요
+  const noseMat = new THREE.MeshPhongMaterial({color: 0xd6cfc6, map: basaltTex, bumpMap: basaltTex, bumpScale: .012, shininess: 40, specular: 0x555555, emissive: new THREE.Color('#ffd27a'), emissiveIntensity: 0});
+  const nose = mesh(new THREE.SphereGeometry(.12, 14, 10), noseMat, 0, 2.43, .41, g); nose.scale.set(1.15, 1.0, .85);
   [-1, 1].forEach(sd => { const nb = mesh(new THREE.SphereGeometry(.06, 8, 6), st, sd*.08, 2.39, .41, g); nb.scale.set(1, .8, .8); });
   const mouth = mesh(new THREE.TorusGeometry(.12, .017, 6, 16, Math.PI*.85), st2, 0, 2.31, .385, g); mouth.rotation.z = Math.PI + Math.PI*.075;   // 빙그레 웃는 입
   const chin = mesh(new THREE.SphereGeometry(.2, 12, 8), st, 0, 2.2, .22, g); chin.scale.set(1.2, .6, .9);
@@ -1310,6 +1355,7 @@ function dolhareubang(x, z){
   const brim = mesh(new THREE.TorusGeometry(.4, .09, 10, 28), st, 0, 2.86, .01, g); brim.rotation.x = Math.PI/2; brim.scale.set(1, .97, 1);
   g.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
   circles.push({x, z, r: .85});
+  HAREUBANGS.push({x, z, noseMat, glow: 0});
 }
 dolhareubang(-4.4, 3.2); dolhareubang(4.4, 3.2);
 
@@ -2782,6 +2828,7 @@ function poseTargets(s, time, sc){
   if (s.anim === 'eat'){ t.AL = -1.1; t.AR = -1.1; t.ZL = -.35; t.ZR = .35; t.head = .15; t.headY = 0; }
   else if (s.anim === 'drink'){ t.AR = s.animT > .6 && s.animT < 2.6 ? -2.2 : -1.2; t.ZR = .55; t.head = -.08; t.headY = 0; }
   else if (s.anim === 'pet'){ t.AR = -.85; t.ZR = -.05; t.torso = .45; t.head = .35; }
+  else if (s.anim === 'nose'){ const u = s.animT || 0, rub = u > .5 && u < 1.2 ? Math.sin(u*18)*.12 : 0; t.AR = -2.05 + rub; t.ZR = -.12 + rub*.5; t.torso = -.05; t.head = -.35; }
   else if (s.anim === 'pickup'){ t.AR = -.5; t.AL = -.5; t.torso = .65; t.head = .3; t.LL = t.LR = -.25; }
   else if (s.anim === 'petcatL' || s.anim === 'petcatR' || s.anim === 'patcatL' || s.anim === 'patcatR' || s.anim === 'toyL' || s.anim === 'toyR'){
     const L = s.anim.endsWith('L'), sg = L ? 1 : -1, kind = s.anim.slice(0, -1);
@@ -2855,7 +2902,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-22';
+const PAGE_VER = 'gh-24';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3068,7 +3115,7 @@ function updateTogether(dt, time){
     const su = clamp(st.su | 0, 0, 2); charSetSuit(r.c, su); if (r.c.backTewak) r.c.backTewak.visible = su === 1 && st.a !== 'dive';
     const surfA = typeof st.a === 'string' && /^surf[PWQREXB]$/.test(st.a) ? st.a : null;
     if (!rest) r.phase += dt*(4 + r.speed*1.4);
-    const anims = ['eat', 'drink', 'pet', 'pickup', 'wave', 'petcatL', 'petcatR', 'patcatL', 'patcatR', 'toyL', 'toyR', 'roast', 'eatg', 'dive', 'surfP', 'surfW', 'surfQ', 'surfR', 'surfE', 'surfX', 'surfB'];
+    const anims = ['eat', 'drink', 'pet', 'pickup', 'wave', 'petcatL', 'petcatR', 'patcatL', 'patcatR', 'toyL', 'toyR', 'roast', 'eatg', 'dive', 'surfP', 'surfW', 'surfQ', 'surfR', 'surfE', 'surfX', 'surfB', 'nose'];
     const sc = r.c.body.scale.x;
     const T = poseTargets({rest, carry: su === 2 && !surfA, speed: r.speed, phase: r.phase, pick: st.a === 'pick', anim: anims.includes(st.a) ? st.a : null, animT: +st.at || 0, x: r.pos.x, z: r.pos.z, ph: r.ph, py: typeof st.py === 'number' ? clamp(st.py, -3, 2) : undefined}, time, sc);
     applyPose(r.c, T, dt);
@@ -3349,7 +3396,7 @@ function poseCat(c, mode, dt, time, moving){
 }
 
 // ================= Audio =================
-let actx = null, master = null, surfGain = null, waveGain = null, rainGain = null, windGain = null, leafGain = null, purrGain = null, soundOn = true;
+let actx = null, master = null, surfGain = null, waveGain = null, washGain = null, noiseW = null, noiseB = null, rainGain = null, windGain = null, leafGain = null, purrGain = null, soundOn = true;
 function makeNoise(brown){
   const len = actx.sampleRate*4, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
   let last = 0;
@@ -3370,6 +3417,8 @@ function initAudio(){
       return g;
     };
     waveGain = bed(brown, 'lowpass', 650, .7);
+    washGain = bed(white, 'bandpass', 1900, .45);   // 거품이 스치는 쏴아- 소리
+    noiseW = white; noiseB = brown;
     windGain = bed(brown, 'bandpass', 380, .6);
     rainGain = bed(white, 'bandpass', 2600, .35);
     leafGain = bed(white, 'bandpass', 3400, 1.1);
@@ -3632,6 +3681,7 @@ function getContext(){
     return player.suit === 2 ? Object.assign(sf, {alt: dv}) : Object.assign(dv, {alt: sf});
   }
   const t = nearestTree(); if (t) return {type: 'pick', tree: t, label: '🍊 귤 따기', sub: '톡, 하나 따볼까요'};
+  for (const hb of HAREUBANGS){ const dz = p.z - hb.z; if (dz > .7 && dz < 2.3 && Math.abs(p.x - hb.x) < 1.1) return {type: 'nose', hb, label: '👃 돌하르방 코 만지기', sub: '반들반들한 코를 쓱-'}; }
   const w = nearestWall(); if (w.d < 1.45) return {type: 'wish', wall: w, label: '📝 돌담에 소원 쪽지', sub: '돌 틈에 살짝 끼워두기'};
   if (p.z > 7 && p.z < 18.3) return {type: 'lie', label: '🏖️ 모래에 눕기', sub: '누워서 구름 구경'};
   return null;
@@ -3696,6 +3746,7 @@ function doAction(){
   else if (c.type === 'collect') collectItem(c.item);
   else if (c.type === 'wish') openWish(c.wall);
   else if (c.type === 'board') openBoard();
+  else if (c.type === 'nose') touchNose(c.hb);
   else if (c.type === 'surf') startSurf();
   else if (c.type.startsWith('surf')) surfCmd(c.type);
   else if (c.type === 'read'){ toast(`“${c.note.text}” · ${c.note.date}`, 5); sfxPaper(); }
@@ -3736,6 +3787,311 @@ function brewTea(){
   inv.peel -= 3; bumpCount(); tea.state = 'brewing'; tea.t = 0;
   toast('말린 귤 껍질을 주전자에 넣었어요. 보글보글 우러나는 중… 🫖', 3.5);
 }
+// ================= 손으로 하는 귤 까기 · 귤차 우리기 =================
+function gameCanvas(cv){
+  const W = +cv.getAttribute('width'), H = +cv.getAttribute('height'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pt = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left)*W/r.width, y: (e.clientY - r.top)*H/r.height}; };
+  return {g, W, H, pt};
+}
+const peelDots = (() => { const r = mulberry32(11), a = []; for (let i = 0; i < 160; i++) a.push([r()*2 - 1, r()*2 - 1, .6 + r()*1.4, r()]); return a; })();
+function drawWholeGyul(g, x, y, R){
+  const gr = g.createRadialGradient(x - R*.35, y - R*.4, R*.1, x, y, R*1.05);
+  gr.addColorStop(0, '#ffc25a'); gr.addColorStop(.55, '#ff9a1f'); gr.addColorStop(1, '#e56f05');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, R, R*.93, 0, 0, 6.29); g.fill();
+  g.save(); g.beginPath(); g.ellipse(x, y, R, R*.93, 0, 0, 6.29); g.clip();
+  peelDots.forEach(([u, v, sz, k]) => { if (u*u + v*v > 1) return; g.fillStyle = k < .6 ? 'rgba(170,70,0,.22)' : 'rgba(255,240,200,.45)'; g.beginPath(); g.arc(x + u*R, y + v*R*.93, sz, 0, 6.29); g.fill(); });
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(x - R*.38, y - R*.42, R*.22, R*.12, -.6, 0, 6.29); g.fill();
+  g.restore();
+  g.fillStyle = '#4e7a2c'; for (let k = 0; k < 5; k++){ const a = k*1.2566 - 1.57; g.beginPath(); g.ellipse(x + Math.cos(a)*7, y - R*.9 + Math.sin(a)*4, 7, 3.4, a, 0, 6.29); g.fill(); }
+  g.strokeStyle = '#6b4a2e'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y - R*.92); g.lineTo(x + 3, y - R*1.05); g.stroke();
+}
+// ---- 귤 까먹기 ----
+const peelGame = {on: false};
+function openPeelGame(){
+  if (player.restKind !== 'pavilion' || player.anim) return;
+  if (inv.gyul <= 0){ toast('먹을 귤이 없어요. 귤밭에서 귤을 따 오세요 🍊'); return; }
+  const cv = $('#peelCv'), C = gameCanvas(cv), R = 88, cx = C.W/2, cy = 160;
+  const pieces = [], strands = [];
+  [-1, 1].forEach(sd => {
+    const a0 = sd < 0 ? Math.PI/2 : -Math.PI/2;
+    for (let k = 0; k < 3; k++) pieces.push({sd, a0: a0 + k*Math.PI/3, a1: a0 + (k + 1)*Math.PI/3, dx: 0, dy: 0, gone: false, fly: null});
+    for (let k = 0; k < 3; k++){
+      const pts = [], aa = a0 + (k + .5)*Math.PI/3 + (Math.random() - .5)*.3;
+      for (let i = 0; i <= 8; i++){ const t = i/8, r2 = (R - 16)*(.95 - t*.8); pts.push([Math.cos(aa + Math.sin(t*5 + k)*.12)*r2, Math.sin(aa + Math.sin(t*5 + k)*.12)*r2]); }
+      strands.push({sd, pts, dx: 0, dy: 0, gone: false, fly: null});
+    }
+  });
+  Object.assign(peelGame, {on: true, C, R, cx, cy, phase: 'whole', t: 0, off: 0, drag: null, line: null, pieces, strands});
+  $('#peelEat').disabled = true; peelHint('귤을 꾹 누른 채 위에서 아래로 쭉 그어서 반으로 갈라요');
+  $('#peelModal').classList.add('show'); modalOpen = true;
+  requestAnimationFrame(peelLoop);
+}
+function peelHint(t){ $('#peelHint').textContent = t; }
+function halfCenter(sd){ const G = peelGame; return [G.cx + sd*G.off, G.cy]; }
+function drawHalf(g, sd){
+  const G = peelGame, [x, y] = halfCenter(sd), R = G.R, a0 = sd < 0 ? Math.PI/2 : -Math.PI/2, a1 = a0 + Math.PI;
+  // 단면: 흰 속껍질 테 + 과육 알갱이 쪽 + 가운데 흰 심
+  g.save(); g.translate(x, y);
+  g.fillStyle = '#fff4dc'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R - 11, a0, a1); g.closePath(); g.fill();
+  const segN = 5;
+  for (let k = 0; k < segN; k++){
+    const s0 = a0 + k*Math.PI/segN + .03, s1 = a0 + (k + 1)*Math.PI/segN - .03;
+    const gr = g.createRadialGradient(0, 0, 4, 0, 0, R - 14); gr.addColorStop(0, '#ffd27a'); gr.addColorStop(1, '#ffa22e');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(Math.cos((s0 + s1)/2)*6, Math.sin((s0 + s1)/2)*6); g.arc(0, 0, R - 15, s0, s1); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 9; i++){ const a = s0 + (s1 - s0)*((i*.37) % 1), r2 = 14 + ((i*29) % (R - 34)); g.beginPath(); g.ellipse(Math.cos(a)*r2, Math.sin(a)*r2, 2.2, 4, a, 0, 6.29); g.fill(); }
+  }
+  g.fillStyle = '#fffaf0'; g.fillRect(sd < 0 ? -4 : 0, -R + 12, 4, 2*R - 24);
+  g.restore();
+}
+function drawPiece(g, pc){
+  const G = peelGame, [x, y] = halfCenter(pc.sd), R = G.R;
+  g.save(); g.translate(x + pc.dx, y + pc.dy);
+  if (pc.fly) g.rotate(pc.fly.rot);
+  const gr = g.createRadialGradient(0, 0, R - 14, 0, 0, R + 2); gr.addColorStop(0, '#fff1d0'); gr.addColorStop(.25, '#ffb43c'); gr.addColorStop(1, '#ea7608');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R + 1, pc.a0 + .02, pc.a1 - .02); g.arc(0, 0, R - 13, pc.a1 - .02, pc.a0 + .02, true); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(160,70,0,.35)'; g.lineWidth = 1; g.stroke();
+  g.fillStyle = 'rgba(170,70,0,.25)'; for (let i = 0; i < 10; i++){ const a = pc.a0 + (pc.a1 - pc.a0)*((i*.31 + .1) % 1), r2 = R - 9 + (i % 3)*3; g.beginPath(); g.arc(Math.cos(a)*r2, Math.sin(a)*r2, 1.2, 0, 6.29); g.fill(); }
+  g.restore();
+}
+function drawStrand(g, st){
+  const [x, y] = halfCenter(st.sd);
+  g.save(); g.translate(x + st.dx, y + st.dy); if (st.fly) g.rotate(st.fly.rot);
+  g.strokeStyle = 'rgba(255,255,250,.95)'; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); st.pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.4; g.beginPath(); st.pts.forEach(([px, py], i) => i ? g.lineTo(px + 3, py + 2) : g.moveTo(px + 3, py + 2)); g.stroke();
+  g.restore();
+}
+function peelLoop(){
+  const G = peelGame; if (!G.on) return;
+  const {g, W, H} = G.C; g.clearRect(0, 0, W, H);
+  g.fillStyle = 'rgba(120,80,40,.12)'; g.beginPath(); g.ellipse(W/2, G.cy + G.R + 12, G.R*1.7, 12, 0, 0, 6.29); g.fill();
+  if (G.phase === 'whole'){
+    drawWholeGyul(g, G.cx, G.cy, G.R);
+    if (G.line){ g.strokeStyle = 'rgba(255,250,235,.95)'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(G.line[0], G.line[1]); g.lineTo(G.line[2], G.line[3]); g.stroke(); }
+    else { g.setLineDash([6, 7]); g.strokeStyle = 'rgba(120,70,20,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(G.cx, G.cy - G.R - 6); g.lineTo(G.cx, G.cy + G.R + 6); g.stroke(); g.setLineDash([]); g.font = '22px sans-serif'; g.fillText('👆', G.cx + 8, G.cy - G.R + 6 + Math.sin(performance.now()/300)*6); }
+  } else {
+    if (G.phase === 'split'){ G.t += 1/60; G.off = Math.min(1, G.t/.45)*G.R*.66; if (G.t > .45){ G.phase = 'peel'; peelHint('껍질 조각을 꾹 잡고 바깥으로 쭉 당겨서 까요'); } }
+    drawHalf(g, -1); drawHalf(g, 1);
+    G.strands.forEach(st => { if (!st.gone || st.fly) drawStrand(g, st); });
+    G.pieces.forEach(pc => { if (!pc.gone || pc.fly) drawPiece(g, pc); });
+    [...G.pieces, ...G.strands].forEach(o => { if (o.fly){ o.fly.vy += .6; o.dx += o.fly.vx; o.dy += o.fly.vy; o.fly.rot += o.fly.vr; if (o.dy > 400) o.fly = null; } });
+  }
+  requestAnimationFrame(peelLoop);
+}
+function hitPiece(p){
+  const G = peelGame;
+  for (const pc of G.pieces){ if (pc.gone) continue; const [x, y] = halfCenter(pc.sd), dx = p.x - x, dy = p.y - y, r = Math.hypot(dx, dy);
+    if (r < G.R - 18 || r > G.R + 14) continue; let a = Math.atan2(dy, dx); while (a < pc.a0) a += 6.2832; while (a > pc.a0 + 6.2832) a -= 6.2832; if (a <= pc.a1) return pc; }
+  return null;
+}
+function hitStrand(p){
+  for (const st of peelGame.strands){ if (st.gone) continue; const [x, y] = halfCenter(st.sd);
+    for (const [px, py] of st.pts) if (Math.hypot(p.x - (x + px), p.y - (y + py)) < 11) return st; }
+  return null;
+}
+function peelCheckDone(){
+  const G = peelGame, left = G.pieces.filter(pc => !pc.gone).length, strandsLeft = G.strands.filter(s2 => !s2.gone).length;
+  if (left){ peelHint(`껍질 조각을 꾹 잡고 바깥으로 쭉 당겨서 까요 (남은 껍질 ${left}조각)`); return; }
+  $('#peelEat').disabled = false;
+  peelHint(strandsLeft ? `다 깠어요! 하얀 귤락도 꾹 잡아당기면 떼어져요 (${strandsLeft}가닥)` : '귤락까지 깔끔하게 다 깠어요 ✨ 이제 먹어요!');
+}
+{
+  const cv = $('#peelCv');
+  cv.addEventListener('pointerdown', e => {
+    const G = peelGame; if (!G.on) return; const p = G.C.pt(e); cv.setPointerCapture(e.pointerId);
+    if (G.phase === 'whole'){ if (Math.hypot(p.x - G.cx, p.y - G.cy) < G.R) G.drag = {kind: 'split', x0: p.x, y0: p.y}; return; }
+    if (G.phase !== 'peel') return;
+    const pc = hitPiece(p); if (pc){ G.drag = {kind: 'piece', o: pc, x0: p.x, y0: p.y}; return; }
+    const st = hitStrand(p); if (st) G.drag = {kind: 'strand', o: st, x0: p.x, y0: p.y};
+  });
+  cv.addEventListener('pointermove', e => {
+    const G = peelGame, d = G.drag; if (!G.on || !d) return; const p = G.C.pt(e);
+    if (d.kind === 'split'){
+      G.line = [d.x0, d.y0, p.x, p.y];
+      if (p.y - d.y0 > G.R*1.05 && Math.abs(p.x - G.cx) < G.R*.6){ G.drag = null; G.line = null; G.phase = 'split'; G.t = 0; sfxPeel(); tone(180, 0, .2, 'triangle', .06, 120); peelHint('쩍! 반으로 갈랐어요'); }
+      return;
+    }
+    const o = d.o, ddx = p.x - d.x0, ddy = p.y - d.y0;
+    if (d.kind === 'piece'){
+      const [hx, hy] = halfCenter(o.sd), mid = (o.a0 + o.a1)/2, out = ddx*Math.cos(mid) + ddy*Math.sin(mid);
+      o.dx = ddx*.55 + Math.cos(mid)*Math.max(0, out)*.35; o.dy = ddy*.55 + Math.sin(mid)*Math.max(0, out)*.35;
+      if (out > 48){ o.gone = true; o.fly = {vx: Math.cos(mid)*4 + (Math.random() - .5)*2, vy: Math.sin(mid)*4 - 5, vr: (Math.random() - .5)*.2, rot: 0}; G.drag = null; sfxPeel(); peelCheckDone(); }
+    } else {
+      o.dx = ddx*.5; o.dy = ddy*.5;
+      if (Math.hypot(ddx, ddy) > 36){ o.gone = true; o.fly = {vx: ddx*.08, vy: -3, vr: (Math.random() - .5)*.25, rot: 0}; G.drag = null; tone(1200, 0, .08, 'sine', .03, 900); peelCheckDone(); }
+    }
+  });
+  const up = () => { const G = peelGame, d = G.drag; if (!d) return; if (d.o && !d.o.gone){ d.o.dx = 0; d.o.dy = 0; } G.line = null; G.drag = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const closeP = () => { peelGame.on = false; $('#peelModal').classList.remove('show'); modalOpen = false; };
+  $('#peelClose').onclick = closeP;
+  $('#peelEat').onclick = () => { const clean = peelGame.strands.every(s2 => s2.gone); closeP(); eatGyul(); if (clean) setTimeout(() => toast('귤락까지 손수 깐 귤이라 더 달아요 ✨', 2.4), 3200); };
+  $('#peelQuick').onclick = () => { closeP(); eatGyul(); };
+}
+
+// ---- 귤차 우리기 (유리 주전자) ----
+const teaGame = {on: false};
+const TEA = {px: 150, py: 205, rx: 80, ry: 58, lidY: 142, cupX: 300, cupY: 268, dishX: 62, dishY: 276};
+function openTeaGame(){
+  if (player.restKind !== 'pavilion') return;
+  if (tea.state !== 'idle'){ toast(tea.state === 'brewing' ? '보글보글… 조금만 기다려요 🫖' : '지금 귤차를 마시는 중이에요 🍵'); return; }
+  if (inv.peel < 3){ toast(`귤 껍질이 3개 필요해요. 귤을 까먹으면 껍질이 모여요 (지금 ${inv.peel}개)`, 3.5); return; }
+  const C = gameCanvas($('#teaCv')), n = Math.min(inv.peel, 5), peels = [];
+  for (let i = 0; i < n; i++) peels.push({x: TEA.dishX - 28 + (i % 3)*24 + (i > 2 ? 12 : 0), y: TEA.dishY - 10 - (i > 2 ? 12 : 0), rot: Math.random()*6, inPot: false, home: null, bob: Math.random()*6});
+  peels.forEach(pe => pe.home = [pe.x, pe.y]);
+  Object.assign(teaGame, {on: true, C, phase: 'lid', lid: {x: TEA.px, y: TEA.lidY, ox: TEA.px, oy: TEA.lidY}, peels, dropped: 0, steep: 0, tilt: 0, cup: 0, potWater: 1, drag: null, stream: 0, steamT: 0});
+  $('#teaDrink').disabled = true; teaHint('투명한 유리 주전자예요. 뚜껑을 꾹 잡고 위로 들어 올려요');
+  $('#teaModal').classList.add('show'); modalOpen = true;
+  requestAnimationFrame(teaLoop);
+}
+function teaHint(t){ $('#teaHint').textContent = t; }
+function teaColor(k){ const a = [236, 226, 190], b = [222, 150, 58]; return a.map((v, i) => Math.round(v + (b[i] - v)*k)); }
+function drawPeelPiece(g, x, y, rot, sc = 1){
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc, sc);
+  g.fillStyle = '#f08a1c'; g.beginPath(); g.moveTo(-14, -6); g.quadraticCurveTo(0, -13, 14, -5); g.quadraticCurveTo(17, 3, 10, 8); g.quadraticCurveTo(0, 4, -11, 8); g.quadraticCurveTo(-18, 2, -14, -6); g.fill();
+  g.fillStyle = '#ffe2b0'; g.beginPath(); g.moveTo(-10, 4); g.quadraticCurveTo(0, 1, 9, 5); g.quadraticCurveTo(0, 7, -10, 4); g.fill();
+  g.fillStyle = 'rgba(170,70,0,.3)'; [[-6, -4], [3, -6], [8, -1], [-2, 0]].forEach(([a, b2]) => { g.beginPath(); g.arc(a, b2, 1.2, 0, 6.29); g.fill(); });
+  g.restore();
+}
+function potPath(g){ const {px, py, rx, ry} = TEA; g.beginPath(); g.ellipse(px, py, rx, ry, 0, 0, 6.29); }
+function teaLoop(){
+  const T = teaGame; if (!T.on) return;
+  const {g, W, H} = T.C, {px, py, rx, ry} = TEA; g.clearRect(0, 0, W, H);
+  const now = performance.now()/1000;
+  // 탁자
+  g.fillStyle = '#8a5a3a'; g.fillRect(0, 286, W, 34); g.fillStyle = '#a06d48'; g.fillRect(0, 282, W, 6);
+  // 접시와 귤껍질
+  g.fillStyle = '#f4efe6'; g.beginPath(); g.ellipse(TEA.dishX, TEA.dishY + 4, 46, 11, 0, 0, 6.29); g.fill(); g.strokeStyle = '#d8cfc2'; g.stroke();
+  // 찻잔
+  const cx2 = TEA.cupX, cy2 = TEA.cupY;
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.strokeStyle = 'rgba(120,150,160,.6)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(cx2 - 26, cy2 - 30); g.lineTo(cx2 + 26, cy2 - 30); g.quadraticCurveTo(cx2 + 24, cy2 + 12, cx2, cy2 + 14); g.quadraticCurveTo(cx2 - 24, cy2 + 12, cx2 - 26, cy2 - 30); g.fill(); g.stroke();
+  if (T.cup > 0){ const lv = cy2 + 12 - T.cup*38, c = teaColor(T.steep); g.save(); g.beginPath(); g.moveTo(cx2 - 26, cy2 - 30); g.lineTo(cx2 + 26, cy2 - 30); g.quadraticCurveTo(cx2 + 24, cy2 + 12, cx2, cy2 + 14); g.quadraticCurveTo(cx2 - 24, cy2 + 12, cx2 - 26, cy2 - 30); g.clip(); g.fillStyle = `rgba(${c},.85)`; g.fillRect(cx2 - 30, lv, 60, 60); g.restore(); }
+  g.beginPath(); g.ellipse(cx2 + 30, cy2 - 10, 9, 12, 0, -1.4, 1.4); g.stroke();
+  // 주전자 (기울이기)
+  g.save(); const pivX = px + 60, pivY = py + 52; g.translate(pivX, pivY); g.rotate(T.tilt); g.translate(-pivX, -pivY);
+  // 물 + 우러나는 색
+  const lvl = py - 8 + (1 - T.potWater)*58, c = teaColor(T.steep);
+  g.save(); potPath(g); g.clip();
+  const wy = x => lvl + Math.sin(now*2 + x*.05)*1.5 - Math.tan(T.tilt)*(x - px);   // 기울여도 물 표면은 수평
+  g.fillStyle = `rgba(${c},${.6 + T.steep*.3})`; g.beginPath(); g.moveTo(px - rx - 20, wy(px - rx - 20));
+  for (let x = px - rx - 20; x <= px + rx + 20; x += 8) g.lineTo(x, wy(x)); g.lineTo(px + rx + 20, py + ry + 30); g.lineTo(px - rx - 20, py + ry + 30); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.5; g.beginPath(); for (let x = px - rx; x <= px + rx; x += 8) x === px - rx ? g.moveTo(x, wy(x)) : g.lineTo(x, wy(x)); g.stroke();
+  T.peels.forEach(pe => { if (!pe.inPot) return; const bx = pe.x + Math.sin(now*.8 + pe.bob)*4*(1 + T.steep), by = Math.max(lvl + 6, pe.y) + Math.sin(now*1.3 + pe.bob)*3; drawPeelPiece(g, bx, by, pe.rot + Math.sin(now + pe.bob)*.3, .95); });
+  g.restore();
+  // 유리 몸통
+  const gb = g.createRadialGradient(px - 30, py - 25, 10, px, py, rx*1.1); gb.addColorStop(0, 'rgba(255,255,255,.28)'); gb.addColorStop(1, 'rgba(190,215,225,.12)');
+  g.fillStyle = gb; potPath(g); g.fill(); g.strokeStyle = 'rgba(110,140,150,.55)'; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; g.beginPath(); g.ellipse(px, py, rx - 8, ry - 8, 0, 3.4, 4.3); g.stroke();
+  g.lineWidth = 1.5; g.beginPath(); g.ellipse(px, py, rx - 6, ry - 6, 0, .3, .9); g.stroke();
+  // 목 · 손잡이 · 주둥이
+  g.fillStyle = 'rgba(230,240,245,.35)'; g.strokeStyle = 'rgba(110,140,150,.55)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(px - 36, py - ry + 6); g.lineTo(px - 34, py - ry - 6); g.lineTo(px + 34, py - ry - 6); g.lineTo(px + 36, py - ry + 6); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(px, py - ry - 6, 34, 5, 0, 0, 6.29); g.fillStyle = 'rgba(240,248,250,.5)'; g.fill(); g.stroke();
+  g.lineWidth = 9; g.strokeStyle = 'rgba(200,220,228,.55)'; g.beginPath(); g.moveTo(px - rx + 6, py - 30); g.bezierCurveTo(px - rx - 46, py - 40, px - rx - 46, py + 34, px - rx + 4, py + 26); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.moveTo(px - rx + 4, py - 33); g.bezierCurveTo(px - rx - 48, py - 44, px - rx - 50, py + 30, px - rx + 2, py + 22); g.stroke();
+  g.lineWidth = 11; g.strokeStyle = 'rgba(200,220,228,.5)'; g.beginPath(); g.moveTo(px + rx - 12, py + 14); g.bezierCurveTo(px + rx + 18, py + 6, px + rx + 18, py - 30, px + rx + 32, py - 52); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.moveTo(px + rx - 10, py + 10); g.bezierCurveTo(px + rx + 14, py + 2, px + rx + 14, py - 30, px + rx + 28, py - 52); g.stroke();
+  // 뚜껑이 덮여 있으면 주전자와 함께 기울어요
+  const lidOn = ['lid', 'steep', 'pour', 'drink'].includes(T.phase) && !(T.drag && T.drag.kind === 'lid');
+  if (lidOn) drawLid(g, px, TEA.lidY);
+  g.restore();
+  if (!lidOn) drawLid(g, T.lid.x, T.lid.y);
+  // 따르는 물줄기
+  if (T.stream > 0){
+    const ang = T.tilt, sx0 = px + rx + 32, sy0 = py - 52, pivX2 = px + 60, pivY2 = py + 52;
+    const tx = pivX2 + (sx0 - pivX2)*Math.cos(ang) - (sy0 - pivY2)*Math.sin(ang), ty = pivY2 + (sx0 - pivX2)*Math.sin(ang) + (sy0 - pivY2)*Math.cos(ang);
+    g.strokeStyle = `rgba(${teaColor(T.steep)},.85)`; g.lineWidth = 2 + T.stream*3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx + 14, ty + 30, TEA.cupX, TEA.cupY - 26); g.stroke();
+  }
+  // 김
+  if (T.phase === 'steep' || T.phase === 'pour' || T.phase === 'drink'){
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; g.lineCap = 'round';
+    for (let k = 0; k < 3; k++){ const ph = (now*.6 + k/3) % 1, bx = (T.phase === 'drink' ? TEA.cupX : px) + (k - 1)*14, by = (T.phase === 'drink' ? TEA.cupY - 34 : TEA.lidY - 24) - ph*40;
+      g.globalAlpha = 1 - ph; g.beginPath(); g.moveTo(bx, by); g.bezierCurveTo(bx + 8, by - 8, bx - 8, by - 16, bx, by - 24); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+  // 접시 위 귤껍질 (끌고 있는 것 포함)
+  T.peels.forEach(pe => { if (!pe.inPot) drawPeelPiece(g, pe.x, pe.y, pe.rot); });
+  // 진행
+  if (T.phase === 'steep'){
+    T.steep = Math.min(1, T.steep + 1/60/5.5);
+    g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(90, 18, 180, 8); g.fillStyle = '#f08a1c'; g.fillRect(90, 18, 180*T.steep, 8);
+    if (Math.random() < .06) sfxBubble();
+    if (T.steep >= 1){ T.phase = 'pour'; teaHint('잘 우러났어요! 주전자를 꾹 잡고 오른쪽 아래로 끌어 찻잔에 따라요'); }
+  }
+  if (T.phase === 'pour'){
+    const want = T.drag && T.drag.kind === 'pot' ? T.drag.tilt : 0; T.tilt += (want - T.tilt)*.18;
+    T.stream = T.tilt > .42 && T.potWater > .15 ? Math.min(1, (T.tilt - .42)*3) : 0;
+    if (T.stream > 0){ T.cup = Math.min(1, T.cup + T.stream/60/2.2); T.potWater = Math.max(.15, T.potWater - T.stream/60/5); if (Math.random() < .15) tone(rnd(500, 800), 0, .06, 'sine', .015, 400); }
+    if (T.cup >= 1){ T.phase = 'drink'; T.stream = 0; T.drag = null; $('#teaDrink').disabled = false; teaHint('찻잔 가득 따랐어요. 따뜻할 때 호로록 마셔요 🍵'); }
+  } else if (T.phase === 'drink'){ T.tilt *= .85; }
+  requestAnimationFrame(teaLoop);
+}
+function drawLid(g, x, y){
+  g.fillStyle = 'rgba(235,245,250,.45)'; g.strokeStyle = 'rgba(110,140,150,.6)'; g.lineWidth = 2;
+  g.beginPath(); g.ellipse(x, y + 8, 44, 7, 0, 0, 6.29); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(x - 40, y + 6); g.quadraticCurveTo(x, y - 30, x + 40, y + 6); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 28, y - 2); g.quadraticCurveTo(x - 14, y - 14, x - 2, y - 15); g.stroke();
+  const kg = g.createRadialGradient(x - 3, y - 25, 1, x, y - 21, 10); kg.addColorStop(0, '#fff'); kg.addColorStop(1, 'rgba(180,210,220,.6)');
+  g.fillStyle = kg; g.beginPath(); g.arc(x, y - 21, 9, 0, 6.29); g.fill(); g.strokeStyle = 'rgba(110,140,150,.6)'; g.lineWidth = 1.5; g.stroke();
+}
+{
+  const cv = $('#teaCv');
+  cv.addEventListener('pointerdown', e => {
+    const T = teaGame; if (!T.on) return; const p = T.C.pt(e); cv.setPointerCapture(e.pointerId);
+    const nearLid = Math.hypot(p.x - T.lid.x, p.y - (T.lid.y - 8)) < 48;
+    if ((T.phase === 'lid' || T.phase === 'close') && nearLid){ T.drag = {kind: 'lid', dx: p.x - T.lid.x, dy: p.y - T.lid.y}; return; }
+    if (T.phase === 'peel' || T.phase === 'close'){
+      for (let i = T.peels.length - 1; i >= 0; i--){ const pe = T.peels[i]; if (!pe.inPot && Math.hypot(p.x - pe.x, p.y - pe.y) < 20){ T.drag = {kind: 'peel', pe, dx: p.x - pe.x, dy: p.y - pe.y}; return; } }
+      if (T.phase === 'close' && nearLid) T.drag = {kind: 'lid', dx: p.x - T.lid.x, dy: p.y - T.lid.y};
+      return;
+    }
+    if (T.phase === 'pour'){ const {px, py, rx, ry} = TEA; if (Math.abs(p.x - px) < rx + 50 && Math.abs(p.y - py) < ry + 40) T.drag = {kind: 'pot', x0: p.x, y0: p.y, tilt: 0}; }
+  });
+  cv.addEventListener('pointermove', e => {
+    const T = teaGame, d = T.drag; if (!T.on || !d) return; const p = T.C.pt(e);
+    if (d.kind === 'lid'){ T.lid.x = p.x - d.dx; T.lid.y = p.y - d.dy;
+      if (T.phase === 'lid' && TEA.lidY - T.lid.y > 45){ T.phase = 'lidmove'; }
+    } else if (d.kind === 'peel'){ d.pe.x = p.x - d.dx; d.pe.y = p.y - d.dy; }
+    else if (d.kind === 'pot'){ d.tilt = clamp(((p.x - d.x0)*.6 + (p.y - d.y0)*.8)/110, 0, 1.05); }
+  });
+  const up = () => {
+    const T = teaGame, d = T.drag; if (!d) return; T.drag = null;
+    if (d.kind === 'lid'){
+      if (T.phase === 'lidmove' || T.phase === 'lid' && TEA.lidY - T.lid.y > 45){
+        T.phase = 'peel'; T.lid.x = 300; T.lid.y = 120; tone(1500, 0, .12, 'sine', .04, 1700);   // 유리 뚜껑 딸깍
+        teaHint(`귤껍질을 꾹 잡고 주전자 안으로 끌어 넣어요 (3개 이상, 있는 껍질 ${T.peels.length}개)`);
+      } else if (T.phase === 'close' && Math.hypot(T.lid.x - TEA.px, T.lid.y - TEA.lidY) < 45){
+        T.phase = 'steep'; T.lid.x = TEA.px; T.lid.y = TEA.lidY; tone(1500, 0, .12, 'sine', .04, 1700);
+        teaHint('뚜껑을 덮었어요. 귤껍질이 천천히 우러나는 중… 🫖');
+      } else if (T.phase === 'lid'){ T.lid.x = TEA.px; T.lid.y = TEA.lidY; }
+    } else if (d.kind === 'peel'){
+      const pe = d.pe, {px, py, rx, ry} = TEA;
+      if (Math.abs(pe.x - px) < rx - 10 && pe.y < py + ry - 10 && pe.y > py - ry - 70){
+        pe.inPot = true; pe.y = py - 10 + Math.random()*30; pe.x = px - 40 + Math.random()*80; T.dropped++; inv.peel--; bumpCount();
+        sfxBubble(); setTimeout(sfxBubble, 120);
+        if (T.dropped >= 3){ T.phase = 'close'; teaHint(T.peels.some(q => !q.inPot) ? '좋아요! 더 넣어도 되고, 뚜껑을 다시 주전자 위에 덮어요' : '다 넣었어요! 뚜껑을 다시 주전자 위에 덮어요'); }
+        else teaHint(`퐁당! ${3 - T.dropped}개 더 넣어요`);
+      } else { pe.x = pe.home[0]; pe.y = pe.home[1]; }
+    }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const closeT = () => { teaGame.on = false; $('#teaModal').classList.remove('show'); modalOpen = false; };
+  $('#teaClose').onclick = () => {
+    const T = teaGame;
+    if (T.phase === 'steep' || T.phase === 'pour' || T.phase === 'drink'){ closeT(); tea.state = 'brewing'; tea.t = 7*T.steep; toast('주전자는 정자 탁자에 올려 뒀어요. 다 우러나면 마셔요 🫖', 3); return; }
+    inv.peel += T.dropped; bumpCount(); closeT();   // 아직 안 우렸으면 껍질은 돌려받아요
+  };
+  $('#teaDrink').onclick = () => { closeT(); tea.state = 'ready'; tea.t = 1.2; };
+  $('#teaQuick').onclick = () => {
+    const T = teaGame; closeT();
+    if (T.dropped >= 3){ tea.state = 'brewing'; tea.t = 7*T.steep; toast('보글보글 우러나는 중… 다 되면 바로 마셔요 🫖', 3); }
+    else { inv.peel += T.dropped; bumpCount(); brewTea(); }
+  };
+}
+
 const LETTERS = [
   '오늘도 여기까지 온 당신,\n정말 잘했어요.',
   '서두르지 않아도 괜찮아요.\n귤도 천천히 익거든요.',
@@ -3773,7 +4129,7 @@ document.querySelectorAll('#restBtns button').forEach(b => b.onclick = () => {
   if (r === 'cattarget'){ catTargetIdx++; catChipText = ''; return; }
   if (r === 'marsh'){ roastMarsh(); return; }
   if (r === 'goguma'){ roastGoguma(); return; }
-  if (r === 'catpet') catInteract('pet'); else if (r === 'catpat') catInteract('pat'); else if (r === 'cattoy') catInteract('play'); else if (r === 'eat') eatGyul(); else if (r === 'tea') brewTea(); else if (r === 'letter') openLetter(); else if (r === 'breath') setBreath(!breathOn);
+  if (r === 'catpet') catInteract('pet'); else if (r === 'catpat') catInteract('pat'); else if (r === 'cattoy') catInteract('play'); else if (r === 'eat') openPeelGame(); else if (r === 'tea') openTeaGame(); else if (r === 'letter') openLetter(); else if (r === 'breath') setBreath(!breathOn);
 });
 
 // ---- 돌담 소원 쪽지
@@ -4071,8 +4427,40 @@ function updateAmbientWaves(dt){
     const w = ambWaves[i];
     w.z -= waveSpeed(w.z)*dt; w.a = 1.85*w.A0*waveShape(w.z)*(1 + windF*.12);
     w.x += (player.pos.x - w.x)*(1 - Math.exp(-dt*.15));
+    const panX = (w.x - camera.position.x)/40;
+    if (!w.crashed && w.z < 28.5 && w.a > .45){ w.crashed = true; sfxCrash(w.a, panX); }
+    if (!w.washed && w.z < 21.6){ w.washed = true; sfxWash(w.a + .3, panX); }
     if (w.z < 20.3) ambWaves.splice(i, 1);
   }
+}
+// 바닷가에 가까울수록 1에 가까워요 (물속이면 1)
+function shoreProx(){ const d = Math.max(0, 19 - player.pos.z); return 1/(1 + Math.pow(d/8, 1.7)); }
+// 파도가 부서지는 소리: 콰르르- 하고 쏟아졌다가 쏴아- 하고 밀려와요
+function sfxCrash(size, panX){
+  if (!actx || !noiseW || !soundOn) return;
+  const prox = shoreProx(); if (prox < .05) return;
+  const t = actx.currentTime, vol = clamp(size, .3, 1.3)*prox;
+  const pan = actx.createStereoPanner ? actx.createStereoPanner() : null; if (pan) pan.pan.value = clamp(panX, -.8, .8);
+  const out = pan || master; if (pan) pan.connect(master);
+  // 낮게 쿵- 하는 몸통
+  const b = actx.createBufferSource(); b.buffer = noiseB; const bl = actx.createBiquadFilter(); bl.type = 'lowpass'; bl.frequency.value = 260;
+  const bg = actx.createGain(); bg.gain.setValueAtTime(0, t); bg.gain.linearRampToValueAtTime(.55*vol, t + .25); bg.gain.exponentialRampToValueAtTime(.001, t + 2.6);
+  b.connect(bl); bl.connect(bg); bg.connect(out); b.start(t, Math.random()*2); b.stop(t + 2.8);
+  // 하얗게 부서지는 쏴아-
+  const w = actx.createBufferSource(); w.buffer = noiseW; const wl = actx.createBiquadFilter(); wl.type = 'lowpass';
+  wl.frequency.setValueAtTime(4200, t); wl.frequency.exponentialRampToValueAtTime(700, t + 2.4);
+  const wg = actx.createGain(); wg.gain.setValueAtTime(0, t); wg.gain.linearRampToValueAtTime(.32*vol, t + .18); wg.gain.exponentialRampToValueAtTime(.001, t + 2.8);
+  w.connect(wl); wl.connect(wg); wg.connect(out); w.start(t, Math.random()*2); w.stop(t + 3);
+}
+function sfxWash(size, panX){   // 모래로 밀려 올라오는 거품 소리
+  if (!actx || !noiseW || !soundOn) return;
+  const prox = shoreProx(); if (prox < .1) return;
+  const t = actx.currentTime, vol = clamp(size, .3, 1)*prox*prox;
+  const w = actx.createBufferSource(); w.buffer = noiseW; const hp = actx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2400; hp.Q.value = .5;
+  const g = actx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2*vol, t + .7); g.gain.exponentialRampToValueAtTime(.001, t + 3.2);
+  const pan = actx.createStereoPanner ? actx.createStereoPanner() : null;
+  w.connect(hp); hp.connect(g); if (pan){ pan.pan.value = clamp(panX, -.7, .7); g.connect(pan); pan.connect(master); } else g.connect(master);
+  w.start(t, Math.random()*2); w.stop(t + 3.4);
 }
 // 파도가 만드는 흰 거품 (물마루 선 + 부서진 뒤 끌고 오는 하얀 물)
 function waveFoamAt(x, z){
@@ -4448,7 +4836,7 @@ function update(dt, time){
     nA.needsUpdate = true;
   }
   oceanRippleTex.offset.set((time*.012) % 1, (time*.02) % 1);
-  updateAmbientWaves(dt);
+  updateAmbientWaves(dt); updateHareubangs(dt);
   const fz0 = 19.0 + Math.sin(time*.62)*.85;
   for (let i=0;i<fPos.count;i++){
     const x = fBX[i] + player.pos.x*0; const z = fz0 + fBZ[i] + Math.sin(x*.16 + time*.5)*.45 + Math.sin(x*.05)*.4;
@@ -4630,8 +5018,9 @@ function update(dt, time){
 
   // --- audio ambience
   if (actx && waveGain){
-    const near = clamp(1 - (20 - player.pos.z)/70, 0, 1);
-    waveGain.gain.setTargetAtTime((.05 + near*.5) * (.65 + .35*Math.sin(time*.62 + 1.4)), actx.currentTime, .3);
+    const prox = shoreProx(), swash = .55 + .45*Math.sin(time*.62 + 1.4);
+    waveGain.gain.setTargetAtTime((.04 + prox*.75)*(.7 + .3*swash), actx.currentTime, .3);
+    if (washGain) washGain.gain.setTargetAtTime(prox*prox*.22*(.35 + .65*Math.max(0, Math.sin(time*.62 + 1.4))), actx.currentTime, .25);
   }
 
   // --- UI
