@@ -2902,7 +2902,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-24';
+const PAGE_VER = 'gh-25';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3789,7 +3789,9 @@ function brewTea(){
 }
 // ================= 손으로 하는 귤 까기 · 귤차 우리기 =================
 function gameCanvas(cv){
-  const W = +cv.getAttribute('width'), H = +cv.getAttribute('height'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  // 그림 좌표는 늘 처음 크기(360×300 등)로 고정해요. canvas.width를 바꾸면 width 속성도 바뀌어서, 두 번째로 열 때 크기가 2배로 잘못 잡히던 문제를 막아요
+  if (!cv.dataset.w){ cv.dataset.w = cv.getAttribute('width'); cv.dataset.h = cv.getAttribute('height'); }
+  const W = +cv.dataset.w, H = +cv.dataset.h, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const pt = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left)*W/r.width, y: (e.clientY - r.top)*H/r.height}; };
   return {g, W, H, pt};
