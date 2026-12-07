@@ -2930,7 +2930,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-28';
+const PAGE_VER = 'gh-30';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3628,7 +3628,19 @@ canvas.addEventListener('pointermove', e => {
   if (selecting) return;
   cam.yaw -= dx*.0055; cam.pitch = clamp(cam.pitch + dy*.004, .04, 1.25);
 });
-const endDrag = e => { if (drag && drag.id === e.pointerId){ if (zen && e.type === 'pointerup' && drag.moved < 10) standUp(); drag = null; } };
+const endDrag = e => { if (drag && drag.id === e.pointerId){ if (zen && e.type === 'pointerup' && drag.moved < 10) standUp(); if (e.type === 'pointerup' && drag.moved < 10) pickSeaAt(e.clientX, e.clientY); drag = null; } };
+// 바닷속에서 해산물을 톡 누르면 그쪽으로 헤엄쳐 가서 따요
+function pickSeaAt(cx, cy){
+  const d = player.dive; if (!d || d.ph !== 'U') return;
+  const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = 60;
+  for (const it of seaItems){
+    if (!it.alive || Math.hypot(it.x - player.pos.x, it.z - player.pos.z) > 12) continue;
+    v.set(it.x, it.y + .12, it.z).project(camera); if (v.z > 1) continue;
+    const sx = r.left + (v.x*.5 + .5)*r.width, sy = r.top + (-v.y*.5 + .5)*r.height, dd = Math.hypot(sx - cx, sy - cy);
+    if (dd < bd){ bd = dd; best = it; }
+  }
+  if (best){ d.target = best; toast(`${CATCH_BY[best.k].name}에게 헤엄쳐 가요 🤿`, 1.6); }
+}
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist + e.deltaY*.008, 3.5, 18); }, {passive:false});
 
@@ -4411,11 +4423,11 @@ function sfxSumbi(){ tone(1350, 0, .55, 'sine', .07, 1950); tone(1950, .5, .7, '
 const DIVE_DUR = 7.0;   // (예전 방식 친구 화면 호환용)
 // ================= 물질: 직접 바닷속으로 =================
 // 얕은 물에서 시작 → 테왁 짚고 먼바다로 헤엄 → 자맥질 → 바닷속을 헤엄치며 원하는 걸 따요 → 숨이 차면 물 위로 (호오이~)
-const DIVE_ZONE = {x0: -55, x1: 55, z0: 24.5, z1: 43.5};
+const DIVE_ZONE = {x0: -55, x1: 55, z0: 27, z1: 43.5};
 const BREATH_MAX = 32;
 const CATCH_BY = Object.fromEntries(CATCH.map(c => [c.k, c]));
 const seaItems = [], seaRocks = [];
-const seaG = new THREE.Group(); scene.add(seaG);
+const seaG = new THREE.Group(); seaG.visible = false; scene.add(seaG);
 function mergeGeos(parts){   // [[geometry, matrix], ...] → 하나로
   const pos = [], nor = [], idx = []; let base = 0;
   parts.forEach(([g0, m]) => {
@@ -4494,6 +4506,9 @@ function makeSeaItem(k){
     }
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  g.scale.setScalar(k === 'my' ? 1.1 : k === 'mo' ? 1.5 : 1.75);   // 물속에서 잘 보이도록 조금 크게
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: softTex, color: 0xfff3b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false}));
+  glow.scale.setScalar(.9); glow.position.y = k === 'my' ? .5 : .18; g.add(glow); g.userData.glow = glow;
   return g;
 }
 { // 바닷속 꾸미기: 현무암 바위, 그 위아래 해산물, 미역 숲
@@ -4511,7 +4526,7 @@ function makeSeaItem(k){
     if (onRock){ const rk = seaRocks[Math.floor(r()*seaRocks.length)], a = R(0, 6.28), rad = rk.sc*R(.2, .7); x = rk.x + Math.cos(a)*rad; z = rk.z + Math.sin(a)*rad*.8; y = rk.top - rk.sc*.12*(rad/rk.sc); }
     else { x = R(-48, 48); z = R(26, 42.5); y = sandH(z); }
     const g = makeSeaItem(k); g.position.set(x, y, z); g.rotation.y = R(0, 6.28); seaG.add(g);
-    seaItems.push({k, g, x, y, z, alive: true, respawn: 0, home: [x, y, z], startled: false});
+    seaItems.push({k, g, x, y, z, alive: true, respawn: 0, home: [x, y, z], startled: false, sc: g.scale.x});
   };
   const plan = [['jb', 10, true], ['sg', 9, true], ['sg', 5, false], ['mg', 7, true], ['my', 9, true], ['my', 6, false], ['hs', 8, false], ['sr', 6, true], ['sr', 5, false], ['mo', 2, true]];
   plan.forEach(([k, n, onRock]) => { for (let i = 0; i < n; i++) place(k, onRock); });
@@ -4556,7 +4571,7 @@ function startDive(){
   if (player.suit !== 1){ player.suit = 1; charSetSuit(ch, 1); }
   ch.backTewak.visible = false;
   const x0 = player.pos.x, z0 = player.pos.z;
-  player.dive = {ph: 'O', t: 0, x0, z0, zOut: Math.max(z0 + 5, DIVE_ZONE.z0 + 1.2), breath: BREATH_MAX, log: {}, grabT: 0, bubT: 0, y0: player.pos.y};
+  player.dive = {ph: 'O', t: 0, x0, z0, zOut: Math.max(z0 + 8, 31), breath: BREATH_MAX, log: {}, grabT: 0, bubT: 0, y0: player.pos.y};
   tewakFloat.visible = true;
   toast('해녀복으로 갈아입고, 테왁을 짚고 먼바다로 헤엄쳐 가요 🤿', 2.6);
 }
@@ -4625,14 +4640,21 @@ function updateDive(dt, time){
   };
   const surfY = () => surfaceY(P.x, P.z, time) - .16;
   if (d.ph === 'O'){   // 테왁 짚고 먼바다로
-    const u = clamp(d.t/2.4, 0, 1); P.z = lerp(d.z0, d.zOut, u*u*(3 - 2*u)); P.y = lerp(d.y0, surfY(), clamp(d.t/1, 0, 1)); turn(0);
+    const u = clamp(d.t/3.2, 0, 1); P.z = lerp(d.z0, d.zOut, u*u*(3 - 2*u)); P.y = lerp(d.y0, surfY(), clamp(d.t/1, 0, 1)); turn(0);
     if (Math.random() < dt*4) splash(P.x + rnd(-.3, .3), P.z + .6, 2, .3, 0);
-    if (d.t > 2.4){ divePhase('D'); splash(P.x, P.z + .4, 10, .8); sfxSplashIn(); d.tx = P.x; d.tz = P.z; }
+    if (d.t > 3.2){ divePhase("D"); splash(P.x, P.z + .4, 10, .8); sfxSplashIn(); d.tx = P.x; d.tz = P.z; }
   } else if (d.ph === 'D'){   // 자맥질: 머리부터 쑥
     const u = clamp(d.t/1.0, 0, 1), bed = sandH(P.z) + .55; P.y = lerp(surfY(), bed, u*u*(3 - 2*u)); P.z += dt*.8;
     if (d.t > .2){ d.bubT -= dt; if (d.bubT <= 0){ d.bubT = .08; spawnBubble(new THREE.Vector3(P.x, P.y + .3, P.z)); } }
-    if (d.t >= 1.0){ divePhase('U'); d.tx = P.x; d.tz = P.z; $('#diveLog').textContent = diveLogText(d.log) ? '이번 물질: ' + diveLogText(d.log) : '바위 틈을 살펴봐요. 가까이 가면 ✋ 따기 버튼이 떠요'; }
+    if (d.t >= 1.0){ divePhase('U'); d.tx = P.x; d.tz = P.z; $('#diveLog').textContent = diveLogText(d.log) ? '이번 물질: ' + diveLogText(d.log) : '반짝이는 해산물을 톡 누르면 헤엄쳐 가서 따요 (가까이 가면 ✋ 버튼도 떠요)'; }
   } else if (d.ph === 'U'){   // 바닷속에서 자유롭게
+    if (diveIn.mag > .12) d.target = null;
+    if (d.target){
+      const it = d.target, dx = it.x - P.x, dz = it.z - P.z, dd = Math.hypot(dx, dz);
+      if (!it.alive){ d.target = null; }
+      else if (dd < .75){ d.target = null; grabSeaItem(it); }
+      else { P.x += dx/dd*2.3*dt; P.z += dz/dd*2.3*dt; turn(Math.atan2(dx, dz)); }
+    }
     swimMove(diveIn.run ? 2.8 : 1.9);
     P.z = clamp(P.z, DIVE_ZONE.z0 + .5, DIVE_ZONE.z1);
     let bed = sandH(P.z) + .55;
@@ -4674,11 +4696,14 @@ function updateSeaLife(dt, time){
   const P = player.pos;
   for (const it of seaItems){
     if (!it.alive){
-      if (it.fly !== undefined && it.fly < 1){ it.fly += dt*2.5; const h = ch.root.position; it.g.position.lerpVectors(new THREE.Vector3(it.x, it.y, it.z), _hp.set(h.x, h.y + .5, h.z), it.fly); it.g.scale.setScalar(1 - it.fly*.85); if (it.fly >= 1){ it.g.visible = false; } }
+      if (it.fly !== undefined && it.fly < 1){ it.fly += dt*2.5; const h = ch.root.position; it.g.position.lerpVectors(new THREE.Vector3(it.x, it.y, it.z), _hp.set(h.x, h.y + .5, h.z), it.fly); it.g.scale.setScalar(it.sc*(1 - it.fly*.85)); if (it.fly >= 1){ it.g.visible = false; } }
       it.respawn -= dt;
-      if (it.respawn <= 0 && Math.hypot(P.x - it.home[0], P.z - it.home[2]) > 6){ it.alive = true; it.startled = false; [it.x, it.y, it.z] = it.home; it.g.position.set(it.x, it.y, it.z); it.g.scale.setScalar(1); it.g.visible = true; it.fly = undefined; }
+      if (it.respawn <= 0 && Math.hypot(P.x - it.home[0], P.z - it.home[2]) > 6){ it.alive = true; it.startled = false; [it.x, it.y, it.z] = it.home; it.g.position.set(it.x, it.y, it.z); it.g.scale.setScalar(it.sc); it.g.visible = true; it.fly = undefined; }
       continue;
     }
+    { const gl = it.g.userData.glow, dd = Math.hypot(it.x - P.x, it.z - P.z), dv = player.dive && 'DUA'.includes(player.dive.ph);
+      const tgt = player.dive && player.dive.target === it;
+      gl.material.opacity = dv && dd < 9 ? (tgt ? .85 : .35 + .2*Math.sin(time*3 + it.home[0]))*clamp((9 - dd)/3, 0, 1) : 0; gl.scale.setScalar(tgt ? 1.2 + .15*Math.sin(time*6) : .9); }
     if (it.k === 'my') it.g.userData.blades.forEach(bl => {
       const pa = bl.m.geometry.attributes.position;
       for (let i = 0; i < pa.count; i++){ const y = bl.base[i*3 + 1], t = y/bl.H; pa.setX(i, bl.base[i*3] + Math.sin(time*1.3 + bl.ph + t*2.2)*t*t*.28); pa.setZ(i, Math.cos(time*1.1 + bl.ph + t*1.7)*t*t*.18); }
@@ -4686,7 +4711,7 @@ function updateSeaLife(dt, time){
     });
     else if (it.k === 'mo'){
       if (it.jet){ it.jet.t += dt*1.4; const u = Math.min(1, it.jet.t); it.x = lerp(it.jet.fx, it.jet.tx, 1 - (1 - u)**3); it.z = lerp(it.jet.fz, it.jet.tz, 1 - (1 - u)**3); it.y = sandH(it.z) + Math.sin(u*Math.PI)*.5; if (u >= 1) it.jet = null; }
-      it.g.position.set(it.x, it.y, it.z); it.g.scale.y = 1 + Math.sin(time*2.4 + it.home[0])*.05;
+      it.g.position.set(it.x, it.y, it.z); it.g.scale.y = it.sc*(1 + Math.sin(time*2.4 + it.home[0])*.05);
     } else if (it.k === 'hs'){ it.g.position.z = it.z + Math.sin(time*.15 + it.home[0])*.15; }
   }
   // 물고기 떼: 바위 사이를 맴돌다 사람이 오면 휙
@@ -4712,9 +4737,11 @@ function applyUnderwater(time){
   const cp = camera.position, under = cp.z > 18.5 && cp.y < surfaceY(cp.x, cp.z, time) - .06;
   $('#uwOverlay').classList.toggle('on', under);
   rays.forEach(r => r.m.visible = under); motes.visible = under; caustic.visible = under;
+  // 미역·바위·해산물·물고기는 물질로 바닷속에 내려갔을 때만 보여요
+  seaG.visible = !!(player.dive && 'DUA'.includes(player.dive.ph));
   if (under){
-    const dark = lerp(1, .22, nightF), uc = _uwCol.set('#2b8f9c').multiplyScalar(dark);
-    scene.fog.color.copy(uc); scene.fog.near = .6; scene.fog.far = 24; renderer.setClearColor(uc);
+    const dark = lerp(1, .3, nightF), uc = _uwCol.set('#3aa3ad').multiplyScalar(dark);
+    scene.fog.color.copy(uc); scene.fog.near = 3; scene.fog.far = 32; renderer.setClearColor(uc);
     const P = player.pos;
     rays.forEach((r, i) => { if (Math.hypot(r.x - P.x, r.z - P.z) > 9 || !wasUnder){ r.x = P.x + rnd(-7, 7); r.z = P.z + rnd(-3, 6); }
       r.m.position.set(r.x + lightDirNow.x*1.2, -3.2, r.z + lightDirNow.z*1.2); r.m.lookAt(cp.x, r.m.position.y, cp.z); r.m.rotateZ(.12);
@@ -5134,10 +5161,11 @@ function update(dt, time){
     if (player.surf){ const sf = player.surf, want = sf.ph === 'P' || sf.ph === 'W' ? Math.PI : sf.ph === 'Q' || sf.ph === 'X' ? 1.95 : .6; if (sf.t < 1.8) cam.yaw += shortAngle(want - cam.yaw)*(1 - Math.exp(-dt*2.2)); }
     const dvU = player.dive && 'DUA'.includes(player.dive.ph);
     if (player.dive && (player.dive.ph === 'O' || player.dive.ph === 'D') && player.dive.t < 1.8) cam.yaw += shortAngle(Math.PI - cam.yaw)*(1 - Math.exp(-dt*2.5));
+    if (player.dive && player.dive.ph === 'D'){ cam.pitch += (.62 - cam.pitch)*(1 - Math.exp(-dt*2)); cam.dist += (4.2 - cam.dist)*(1 - Math.exp(-dt*2)); }   // 내려다보며 바닥을 살펴요
     const tgt = new THREE.Vector3(player.pos.x, player.dive ? player.pos.y + (dvU ? .35 : .9) : player.surf ? player.pos.y + 1.1 : (player.sitting ? ch.root.position.y : player.pos.y) + 1.35, player.pos.z + (player.dive ? 1.2 : 0));
     const cp = Math.cos(cam.pitch);
     const desired = new THREE.Vector3(tgt.x + Math.sin(cam.yaw)*cp*cam.dist, tgt.y + Math.sin(cam.pitch)*cam.dist, tgt.z + Math.cos(cam.yaw)*cp*cam.dist);
-    if (dvU){ desired.y = clamp(desired.y, sandH(desired.z) + .35, surfaceY(desired.x, desired.z, time) - .35); const dl = desired.distanceTo(tgt); if (dl > 5.2) desired.lerp(tgt, 1 - 5.2/dl); }   // 물속에선 카메라도 물속에
+    if (dvU){ desired.y = clamp(desired.y, sandH(desired.z) + .35, surfaceY(desired.x, desired.z, time) - .3); const dl = desired.distanceTo(tgt); if (dl > 5) desired.lerp(tgt, 1 - 5/dl); }   // 물속에선 카메라도 물속에
     else desired.y = Math.max(desired.y, groundY(desired.x, desired.z) + .5, desired.z > 17 ? Math.max(.9, liveWaves.length ? surfaceY(desired.x, desired.z, time) + .7 : 0) : .35);
     camera.position.lerp(desired, 1 - Math.exp(-dt*8));
     camLook.lerp(tgt, 1 - Math.exp(-dt*12)); camera.lookAt(camLook);
