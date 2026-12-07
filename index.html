@@ -67,6 +67,15 @@
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   #action{position:absolute;right:22px;bottom:26px;border:0;border-radius:999px;padding:18px 26px;font-family:'Jua';font-size:20px;color:#fff;background:linear-gradient(180deg,#ffa143,#f27a0c);box-shadow:0 8px 22px rgba(242,122,12,.45),inset 0 -3px 0 rgba(0,0,0,.12);transform:scale(.6);opacity:0;transition:all .25s;pointer-events:none}
   #action.show{transform:scale(1);opacity:1;pointer-events:auto}
+  #uwOverlay{position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse at 50% 40%,rgba(0,90,110,0) 40%,rgba(0,40,60,.55) 100%),linear-gradient(180deg,rgba(120,220,230,.12),rgba(0,50,70,.18))}
+  #uwOverlay.on{display:block}
+  #diveHud{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:8px 14px;border-radius:14px;display:none;min-width:240px;text-align:center}
+  #diveHud.on{display:block}
+  #diveHud .dr{display:flex;align-items:center;gap:8px;font-family:'Jua';font-size:14px;color:#2b5560}
+  #diveHud .bar{flex:1;height:10px;border-radius:6px;background:rgba(0,0,0,.1);overflow:hidden}
+  #diveHud .bar i{display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,#5fd3e0,#2aa6bd);transition:width .2s}
+  #diveHud .bar i.low{background:linear-gradient(90deg,#ff9a6a,#f05a3a);animation:hotPulse .5s infinite alternate}
+  #diveLog{font-size:12px;color:#3d5a60;margin-top:4px;min-height:1em}
   #action.hot{animation:hotPulse .5s ease-in-out infinite alternate;background:linear-gradient(180deg,#ffd04a,#ff7a1a)}
   @keyframes hotPulse{from{box-shadow:0 0 0 0 rgba(255,200,60,.7),0 8px 22px rgba(242,122,12,.45)}to{box-shadow:0 0 0 12px rgba(255,200,60,0),0 8px 22px rgba(242,122,12,.45)}}
   #action2{position:absolute;right:22px;bottom:112px;border:0;border-radius:999px;padding:13px 22px;font-family:'Jua';font-size:17px;color:#fff;background:linear-gradient(180deg,#3fd0c2,#1e9e93);box-shadow:0 8px 20px rgba(30,158,147,.4),inset 0 -3px 0 rgba(0,0,0,.12);transform:scale(.6);opacity:0;transition:all .25s;pointer-events:none}
@@ -265,6 +274,11 @@
     <div class="s">게임이 완전히 종료됐어요. 이제 이 탭을 닫아도 돼요.</div>
     <button id="byeBack">다시 들어가기</button>
   </div></div>
+  <div id="uwOverlay"></div>
+  <div id="diveHud" class="glass">
+    <div class="dr"><span class="dl">🫧 숨</span><div class="bar"><i id="breathBar"></i></div><span id="depthTxt">수심 0m</span></div>
+    <div id="diveLog"></div>
+  </div>
   <div id="toast" class="glass"></div>
   <div id="rest" class="glass">
     <div class="rhead">
@@ -808,7 +822,7 @@ for (let i=0;i<18;i++){
 }
 
 // ================= Terrain =================
-function sandH(z){ return z < 18.5 ? 0.03 : 0.03 - (z-18.5)*0.13; }
+function sandH(z){ return z < 18.5 ? 0.03 : 0.03 - (z-18.5)*0.13 - (z > 24 ? Math.pow(z - 24, 1.3)*.08 : 0); }   // 물질하는 앞바다는 점점 깊어져요 (최대 약 6m)
 function groundY(x, z){ return z >= 4 ? sandH(z) : 0; }
 
 // 잔디 바닥 결: 짧은 풀잎이 촘촘히 겹친 그림 (이어 붙여도 티 안 나게)
@@ -940,7 +954,7 @@ const oceanFoamCv = (() => {
 })();
 const oceanRippleTex = new THREE.CanvasTexture(oceanRippleCv), oceanFoamTex = new THREE.CanvasTexture(oceanFoamCv);
 [oceanRippleTex, oceanFoamTex].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(52, 17); });
-const oceanMat = new THREE.MeshPhongMaterial({color: 0x2a7fb0, specular: 0xffffff, shininess: 95, transparent: true, opacity: .88, depthWrite: false,
+const oceanMat = new THREE.MeshPhongMaterial({color: 0x2a7fb0, specular: 0xffffff, shininess: 95, transparent: true, opacity: .88, depthWrite: false, side: THREE.DoubleSide,
   vertexColors: true, normalMap: oceanRippleTex, normalScale: new THREE.Vector2(.3, .3), emissive: new THREE.Color('#eafcff'), emissiveMap: oceanFoamTex, emissiveIntensity: 1});
 const oceanSelfLit = {value: .45};   // 물 자체가 맑게 빛나 보이도록 (그늘져도 거뭇해지지 않게)
 oceanMat.onBeforeCompile = sh => {
@@ -963,7 +977,7 @@ const oceanFarMat = new THREE.MeshPhongMaterial({color: 0x1d6690, specular: 0x33
 const oceanGeo = new THREE.PlaneGeometry(400, 130, 220, 116); oceanGeo.rotateX(-Math.PI/2); oceanGeo.translate(0, 0, 17 + 65);
 const ocean = new THREE.Mesh(oceanGeo, oceanMat); ocean.receiveShadow = false; scene.add(ocean);
 const oceanFar = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3000), oceanFarMat);
-oceanFar.rotation.x = -Math.PI/2; oceanFar.position.set(0, -3.2, 1515); scene.add(oceanFar);
+oceanFar.rotation.x = -Math.PI/2; oceanFar.position.set(0, -12, 1552); scene.add(oceanFar);   // 물질하는 곳(바닷속)은 비워 둬요
 const oPos = oceanGeo.attributes.position;
 const oBX = new Float32Array(oPos.count), oBZ = new Float32Array(oPos.count);
 for (let i=0;i<oPos.count;i++){ oBX[i] = oPos.getX(i); oBZ[i] = oPos.getZ(i); }
@@ -2794,24 +2808,7 @@ function updateBeach(dt, time){
       player.anim = {kind: 'eatg', t: 0, dur: 3.4};
     }
   }
-  // diving (물질)
-  const d = player.dive;
-  if (d){
-    d.t += dt;
-    const st = diveState(d);
-    P.x = d.x0; P.z = st.z; P.y = st.y;
-    player.heading += shortAngle(st.h - player.heading)*(1 - Math.exp(-dt*4)); player.targetHeading = player.heading;
-    if (d.t > 1.1 && !d.splash1){ d.splash1 = true; splash(P.x, P.z + 1, 10, .8); }
-    if (d.t > 1.4 && d.t < 4.6){ d.bubT -= dt; if (d.bubT <= 0){ d.bubT = rnd(.12, .3); ch.root.updateMatrixWorld(true); spawnBubble(ch.root.localToWorld(new THREE.Vector3(0, .25, 1.6*ch.body.scale.x))); } }
-    if (d.t >= 5.0 && !d.caught){
-      d.caught = true; const c = pickCatch(); inv[c.k]++; bumpCount();
-      splash(P.x, P.z + 1, 14, 1); sfxSumbi();
-      toast(`호오이~ ${c.obj} 잡았다! ${c.e}`, 3.2, c.ic);
-      spawnPop(c.ic ? iconTex(c.ic) : c.e, new THREE.Vector3(P.x, .2, P.z + 1.2));
-    }
-    tewakFloat.position.y = Math.sin(time*1.8)*.06 + .02; tewakFloat.rotation.z = Math.sin(time*1.3)*.15;
-    if (d.t >= DIVE_DUR){ player.dive = null; P.set(d.x0, groundY(d.x0, d.z0), d.z0); tewakFloat.visible = false; ch.backTewak.visible = true; player.heading = player.targetHeading = Math.PI; }
-  }
+  updateDive(dt, time);
   updateSurf(dt, time);
   if (player.suit && !player.dive && !player.surf && P.z < 17.2){
     const was = player.suit; player.suit = 0; charSetSuit(ch, 0);
@@ -2866,6 +2863,16 @@ function poseTargets(s, time, sc){
     if (u > .3 && u < 5){ t.LL = kick; t.LR = -kick; t.AL = t.AR = u > 1.2 && u < 4.6 ? -3.0 : -2.6 + Math.sin(time*3)*.5; t.ZL = .15; t.ZR = -.15; t.head = -.5; t.torso = 0; }
     else if (u >= 5 && u < 5.6){ t.AR = -2.9; t.ZR = -.2; t.AL = -.9 + Math.sin(time*5)*.4; t.ZL = .35; t.LL = kick*.5; t.LR = -kick*.5; t.head = -.15; }   // 잡은 걸 번쩍!
     else if (u >= 5.6 && u < DIVE_DUR - .35){ const sw = Math.sin(time*4.5); t.AL = t.AR = -1.3 + sw*.6; t.ZL = .5 + sw*.25; t.ZR = -.5 - sw*.25; t.LL = kick*.6; t.LR = -kick*.6; t.head = -.25; }
+    if (typeof s.py === 'number') t.rootY = s.py;
+  }
+  else if (s.anim && s.anim.startsWith('dv')){
+    const ph = s.anim[2], kick = Math.sin(time*7)*.32, sw = Math.sin(time*3.2);
+    if (ph === 'U'){   // 바닷속: 엎드려 발차기, 평영 팔젓기
+      t.bodyX = Math.PI/2 + .12; t.LL = kick; t.LR = -kick; t.AL = t.AR = -2.2 + sw*.7; t.ZL = .55 + sw*.3; t.ZR = -.55 - sw*.3; t.head = -.75; t.torso = 0;
+      if (s.anim[3] === 'g'){ t.AR = -2.6; t.ZR = -.1; t.AL = -1.6; t.head = -.4; }   // 손 뻗어 따기
+    } else if (ph === 'D'){ t.bodyX = Math.PI/2 + .95; t.AL = t.AR = -3.0; t.ZL = .1; t.ZR = -.1; t.LL = kick*.4; t.LR = -kick*.4; t.head = -.3; }   // 머리부터 자맥질
+    else if (ph === 'A'){ t.bodyX = .25; t.AL = t.AR = -2.8; t.ZL = .2; t.ZR = -.2; t.LL = kick; t.LR = -kick; t.head = .3; }
+    else { t.bodyX = Math.PI/2 - .4; t.AL = t.AR = -1.3 + sw*.6; t.ZL = .5 + sw*.25; t.ZR = -.5 - sw*.25; t.LL = kick*.6; t.LR = -kick*.6; t.head = -.45; }   // 물 위 헤엄
     if (typeof s.py === 'number') t.rootY = s.py;
   }
   else if (s.anim && s.anim.startsWith('surf')){
@@ -2923,7 +2930,7 @@ function placeAtSeat(){
 
 // ================= Together: friends in the same orchard (room) =================
 let room = null, userCap = null, myPeer = null, roomReady = false, joinQuiet = true, roomChecked = false;
-const PAGE_VER = 'gh-27';
+const PAGE_VER = 'gh-28';
 const netInfo = {connected: null, everConnected: false, err: '', presErr: '', presOk: 0, peersSeen: 0};
 let playMode = 'together';
 try { if (localStorage.getItem('jejuGyulMode') === 'solo') playMode = 'solo'; } catch(e){}
@@ -3098,7 +3105,7 @@ function sendPresence(dt){
     st: player.restKind === 'pavilion' ? mySeat : player.restKind === 'fire' ? myFireSeat : player.restKind === 'bed' ? myBed : null, ci: player.restKind === 'pavilion' ? myCi : null,
     su: player.suit | 0, py: player.dive || player.surf ? Math.round(player.pos.y*100)/100 : null,
     sw: player.surf && player.surf.waves.length ? player.surf.waves.slice(0, 2).flatMap(w => [Math.round(w.x*10)/10, Math.round(w.z*10)/10, Math.round(w.a*100)/100]) : null,
-    a: player.dive ? 'dive' : player.surf ? 'surf' + player.surf.ph : a ? a.kind + (a.side ? (a.side > 0 ? 'L' : 'R') : '') : (player.pickT > 0 ? 'pick' : (player.waveT > 0 ? 'wave' : null)), at: player.dive ? Math.round(player.dive.t*10)/10 : player.surf ? Math.round(player.surf.t*10)/10 : a ? Math.round(a.t*10)/10 : null,
+    a: player.dive ? 'dv' + player.dive.ph + (player.dive.grabT > 0 ? 'g' : '') : player.surf ? 'surf' + player.surf.ph : a ? a.kind + (a.side ? (a.side > 0 ? 'L' : 'R') : '') : (player.pickT > 0 ? 'pick' : (player.waveT > 0 ? 'wave' : null)), at: player.dive ? Math.round(player.dive.t*10)/10 : player.surf ? Math.round(player.surf.t*10)/10 : a ? Math.round(a.t*10)/10 : null,
     g: player.gender, v: player.vest, lk: lookKey(player.look), sel: selecting ? 1 : 0, pk: myPicks.slice(-10), nm: myNick || null, ...bdPatch,
   }).then(() => { netInfo.presOk++; }).catch(e => { netInfo.presErr = (e && e.code) || String(e); });
 }
@@ -3136,7 +3143,7 @@ function updateTogether(dt, time){
     const su = clamp(st.su | 0, 0, 2); charSetSuit(r.c, su); if (r.c.backTewak) r.c.backTewak.visible = su === 1 && st.a !== 'dive';
     const surfA = typeof st.a === 'string' && /^surf[PWQREXB]$/.test(st.a) ? st.a : null;
     if (!rest) r.phase += dt*(4 + r.speed*1.4);
-    const anims = ['eat', 'drink', 'pet', 'pickup', 'wave', 'petcatL', 'petcatR', 'patcatL', 'patcatR', 'toyL', 'toyR', 'roast', 'eatg', 'dive', 'surfP', 'surfW', 'surfQ', 'surfR', 'surfE', 'surfX', 'surfB', 'nose'];
+    const anims = ['eat', 'drink', 'pet', 'pickup', 'wave', 'petcatL', 'petcatR', 'patcatL', 'patcatR', 'toyL', 'toyR', 'roast', 'eatg', 'dive', 'surfP', 'surfW', 'surfQ', 'surfR', 'surfE', 'surfX', 'surfB', 'nose', 'dvO', 'dvD', 'dvU', 'dvA', 'dvS', 'dvH', 'dvUg'];
     const sc = r.c.body.scale.x;
     const T = poseTargets({rest, carry: su === 2 && !surfA, speed: r.speed, phase: r.phase, pick: st.a === 'pick', anim: anims.includes(st.a) ? st.a : null, animT: +st.at || 0, x: r.pos.x, z: r.pos.z, ph: r.ph, py: typeof st.py === 'number' ? clamp(st.py, -3, 2) : undefined}, time, sc);
     applyPose(r.c, T, dt);
@@ -3642,7 +3649,7 @@ function doAltAction(){
   if (selecting || modalOpen || player.cool > 0) return;
   const c = getContext(); if (!c || !c.alt) return;
   player.cool = .4;
-  if (c.alt.type === 'surf') startSurf(); else if (c.alt.type === 'dive') startDive(); else if (c.alt.type.startsWith('surf')) surfCmd(c.alt.type);
+  if (c.alt.type === 'surf') startSurf(); else if (c.alt.type === 'dive') startDive(); else if (c.alt.type.startsWith('surf')) surfCmd(c.alt.type); else if (c.alt.type.startsWith('dive')) diveCmd(c.alt.type, c.alt);
 }
 $('#action2').addEventListener('click', () => { initAudio(); doAltAction(); });
 function waveHello(){ if (selecting || modalOpen || player.anim) return; player.waveT = 1.6; }
@@ -3681,6 +3688,7 @@ function nearestWall(){
 function getContext(){
   if (selecting || modalOpen) return null;
   if (player.surf) return surfContext();
+  if (player.dive) return diveContext();
   if (player.sitting){
     if (player.restKind === 'rock') return null;
     return {type: 'stand', label: '🚶 일어나기', sub: player.restKind === 'lie' || player.restKind === 'bed' ? '모래 털고 일어나기' : player.restKind === 'fire' ? '모닥불에서 일어나기' : '다시 귤밭으로'};
@@ -3770,6 +3778,7 @@ function doAction(){
   else if (c.type === 'nose') touchNose(c.hb);
   else if (c.type === 'surf') startSurf();
   else if (c.type.startsWith('surf')) surfCmd(c.type);
+  else if (c.type.startsWith('dive') && c.type !== 'dive') diveCmd(c.type, c);
   else if (c.type === 'read'){ toast(`“${c.note.text}” · ${c.note.date}`, 5); sfxPaper(); }
   else if (c.type === 'pick'){
     const t = c.tree;
@@ -4399,27 +4408,325 @@ const CATCH = [
 ];
 function pickCatch(){ const tot = CATCH.reduce((a, c) => a + c.w, 0); let r = Math.random()*tot; for (const c of CATCH){ r -= c.w; if (r <= 0) return c; } return CATCH[0]; }
 function sfxSumbi(){ tone(1350, 0, .55, 'sine', .07, 1950); tone(1950, .5, .7, 'sine', .055, 1150); tone(2600, .05, .4, 'triangle', .012, 2200); }
+const DIVE_DUR = 7.0;   // (예전 방식 친구 화면 호환용)
+// ================= 물질: 직접 바닷속으로 =================
+// 얕은 물에서 시작 → 테왁 짚고 먼바다로 헤엄 → 자맥질 → 바닷속을 헤엄치며 원하는 걸 따요 → 숨이 차면 물 위로 (호오이~)
+const DIVE_ZONE = {x0: -55, x1: 55, z0: 24.5, z1: 43.5};
+const BREATH_MAX = 32;
+const CATCH_BY = Object.fromEntries(CATCH.map(c => [c.k, c]));
+const seaItems = [], seaRocks = [];
+const seaG = new THREE.Group(); scene.add(seaG);
+function mergeGeos(parts){   // [[geometry, matrix], ...] → 하나로
+  const pos = [], nor = [], idx = []; let base = 0;
+  parts.forEach(([g0, m]) => {
+    const g = g0.index ? g0 : g0; g.applyMatrix4(m);
+    const pa = g.attributes.position, na = g.attributes.normal;
+    for (let i = 0; i < pa.count; i++){ pos.push(pa.getX(i), pa.getY(i), pa.getZ(i)); nor.push(na.getX(i), na.getY(i), na.getZ(i)); }
+    if (g.index) g.index.array.forEach(v => idx.push(v + base)); else for (let i = 0; i < pa.count; i++) idx.push(i + base);
+    base += pa.count;
+  });
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx);
+  return out;
+}
+const _m4 = () => new THREE.Matrix4();
+const SEA = (() => {
+  const r = mulberry32(808);
+  // 성게: 검은 몸 + 가시
+  const urchinParts = [[new THREE.SphereGeometry(.075, 12, 9), _m4()]];
+  for (let i = 0; i < 46; i++){
+    const u = r()*2 - 1, a = r()*6.28, rr2 = Math.sqrt(1 - u*u), dir = new THREE.Vector3(Math.cos(a)*rr2, Math.abs(u)*.9 + .1, Math.sin(a)*rr2).normalize();
+    const L = .09 + r()*.07, m = _m4().compose(dir.clone().multiplyScalar(.07 + L/2), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), new THREE.Vector3(1, 1, 1));
+    urchinParts.push([new THREE.ConeGeometry(.007, L, 4), m]);
+  }
+  const urchinGeo = mergeGeos(urchinParts);
+  // 멍게: 울퉁불퉁 몸 + 돌기 + 입수공 두 개
+  const sqParts = [[new THREE.IcosahedronGeometry(1, 1), _m4().makeScale(.085, .12, .085)]];
+  for (let i = 0; i < 14; i++){ const a = r()*6.28, y = r()*.18 - .07, rr2 = .08*Math.sqrt(1 - (y/.13)**2); sqParts.push([new THREE.SphereGeometry(.022, 6, 5), _m4().makeTranslation(Math.cos(a)*rr2, y, Math.sin(a)*rr2)]); }
+  [[-.03, .02], [.035, -.01]].forEach(([x, z]) => sqParts.push([new THREE.CylinderGeometry(.02, .024, .06, 8), _m4().makeTranslation(x, .13, z)]));
+  const squirtGeo = mergeGeos(sqParts);
+  // 소라: 뿔 달린 원뿔 껍데기
+  const shParts = [[new THREE.ConeGeometry(.075, .15, 12), _m4().makeTranslation(0, .075, 0)]];
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 7; i++){ const a = i/7*6.28 + k*.4, y = .02 + k*.04, rr2 = .072 - k*.02; shParts.push([new THREE.ConeGeometry(.012, .035, 5), _m4().compose(new THREE.Vector3(Math.cos(a)*rr2, y, Math.sin(a)*rr2), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), .4, Math.sin(a)).normalize()), new THREE.Vector3(1, 1, 1))]); }
+  const turbanGeo = mergeGeos(shParts);
+  // 해삼: 길쭉한 몸 + 오돌토돌 돌기
+  const hsParts = [[new THREE.SphereGeometry(1, 14, 10), _m4().makeScale(.065, .05, .2)]];
+  for (let i = 0; i < 16; i++){ const z = (i/15 - .5)*.34, x = (i % 2 ? 1 : -1)*.03; hsParts.push([new THREE.ConeGeometry(.011, .03, 5), _m4().makeTranslation(x, .045 - Math.abs(z)*.05, z)]); }
+  const cucumberGeo = mergeGeos(hsParts);
+  return {urchinGeo, squirtGeo, turbanGeo, cucumberGeo};
+})();
+const seaMat = {
+  urchin: new THREE.MeshPhongMaterial({color: '#1d1a24', shininess: 50, specular: 0x333344}),
+  squirt: new THREE.MeshPhongMaterial({color: '#d4562c', shininess: 25, specular: 0x442211}),
+  turban: new THREE.MeshPhongMaterial({color: '#7a6a55', map: basaltTex, shininess: 12}),
+  cucumber: new THREE.MeshPhongMaterial({color: '#8c3b29', shininess: 35, specular: 0x331111}),
+  abalone: new THREE.MeshPhongMaterial({color: '#8a7b5d', map: basaltTex, bumpMap: basaltTex, bumpScale: .02, shininess: 14}),
+  abaloneIn: new THREE.MeshPhongMaterial({color: '#4f4a52', shininess: 40}),
+  kelp: new THREE.MeshPhongMaterial({color: '#5e7a26', side: THREE.DoubleSide, shininess: 30, specular: 0x223311, transparent: true, opacity: .95}),
+  kelp2: new THREE.MeshPhongMaterial({color: '#7d8f2c', side: THREE.DoubleSide, shininess: 30, specular: 0x223311, transparent: true, opacity: .95}),
+  octo: new THREE.MeshPhongMaterial({color: '#b8654a', shininess: 30}),
+  eye: new THREE.MeshPhongMaterial({color: '#f6f1e6'}), pupil: new THREE.MeshPhongMaterial({color: '#1a1414'}),
+  rock: new THREE.MeshPhongMaterial({color: 0xffffff, map: basaltTex, bumpMap: basaltTex, bumpScale: .06, shininess: 3, flatShading: true}),
+};
+function makeSeaItem(k){
+  const g = new THREE.Group();
+  if (k === 'sg') mesh(SEA.urchinGeo, seaMat.urchin, 0, .07, 0, g);
+  else if (k === 'mg'){ const m = mesh(SEA.squirtGeo, seaMat.squirt, 0, .1, 0, g); m.rotation.z = rnd(-.3, .3); }
+  else if (k === 'sr'){ const m = mesh(SEA.turbanGeo, seaMat.turban, 0, 0, 0, g); m.rotation.z = rnd(-.5, .5); }
+  else if (k === 'hs'){ mesh(SEA.cucumberGeo, seaMat.cucumber, 0, .04, 0, g); }
+  else if (k === 'jb'){
+    const sh = mesh(new THREE.SphereGeometry(1, 16, 10), seaMat.abalone, 0, .03, 0, g); sh.scale.set(.15, .055, .11);
+    for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(.012, 6, 4), seaMat.abaloneIn, -.06 + i*.035, .07, .055, g);
+    const ft = mesh(new THREE.SphereGeometry(1, 12, 6), seaMat.abaloneIn, 0, .01, 0, g); ft.scale.set(.13, .02, .095);
+  } else if (k === 'my'){
+    g.userData.blades = [];
+    for (let i = 0; i < 4; i++){
+      const H = rnd(.9, 1.5), geo = new THREE.PlaneGeometry(.17, H, 1, 10); geo.translate(0, H/2, 0);
+      const bl = mesh(geo, i % 2 ? seaMat.kelp : seaMat.kelp2, rnd(-.06, .06), 0, rnd(-.06, .06), g, false); bl.rotation.y = i*.8 + rnd(0, .4);
+      g.userData.blades.push({m: bl, base: Float32Array.from(geo.attributes.position.array), ph: rnd(0, 6), H});
+    }
+  } else if (k === 'mo'){
+    const head = mesh(new THREE.SphereGeometry(.12, 14, 10), seaMat.octo, 0, .16, -.04, g); head.scale.set(1, 1.25, 1);
+    [-1, 1].forEach(sd => { mesh(new THREE.SphereGeometry(.03, 8, 6), seaMat.eye, sd*.07, .14, .08, g); mesh(new THREE.SphereGeometry(.015, 6, 4), seaMat.pupil, sd*.075, .14, .105, g); });
+    for (let i = 0; i < 8; i++){
+      const a = i/8*6.28, pts = [];
+      for (let k2 = 0; k2 <= 6; k2++){ const t = k2/6, rr2 = .05 + t*.32; pts.push(new THREE.Vector3(Math.cos(a + Math.sin(t*3 + i)*.4)*rr2, .07 - t*.06 + Math.sin(t*5 + i)*.02, Math.sin(a + Math.sin(t*3 + i)*.4)*rr2)); }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, .022, 6, false), seaMat.octo, 0, 0, 0, g);
+    }
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+{ // 바닷속 꾸미기: 현무암 바위, 그 위아래 해산물, 미역 숲
+  const r = mulberry32(5150), R = (a, b) => a + r()*(b - a);
+  const rocks = new THREE.InstancedMesh(basaltRockGeo, seaMat.rock, 34), d = new THREE.Object3D(), c = new THREE.Color();
+  for (let i = 0; i < 34; i++){
+    const x = R(-48, 48), z = R(26, 42.5), sc = R(.35, 1.25), y = sandH(z) + sc*.3;
+    d.position.set(x, y, z); d.rotation.set(R(-.3, .3), R(0, 6.28), R(-.3, .3)); d.scale.set(sc*1.3, sc*.75, sc); d.updateMatrix(); rocks.setMatrixAt(i, d.matrix);
+    c.setHSL(R(.2, .32), R(.05, .25), R(.3, .45)); rocks.setColorAt(i, c);   // 이끼 낀 검은 바위
+    seaRocks.push({x, z, y, sc, top: y + sc*.62});
+  }
+  rocks.receiveShadow = true; seaG.add(rocks);
+  const place = (k, onRock) => {
+    let x, z, y;
+    if (onRock){ const rk = seaRocks[Math.floor(r()*seaRocks.length)], a = R(0, 6.28), rad = rk.sc*R(.2, .7); x = rk.x + Math.cos(a)*rad; z = rk.z + Math.sin(a)*rad*.8; y = rk.top - rk.sc*.12*(rad/rk.sc); }
+    else { x = R(-48, 48); z = R(26, 42.5); y = sandH(z); }
+    const g = makeSeaItem(k); g.position.set(x, y, z); g.rotation.y = R(0, 6.28); seaG.add(g);
+    seaItems.push({k, g, x, y, z, alive: true, respawn: 0, home: [x, y, z], startled: false});
+  };
+  const plan = [['jb', 10, true], ['sg', 9, true], ['sg', 5, false], ['mg', 7, true], ['my', 9, true], ['my', 6, false], ['hs', 8, false], ['sr', 6, true], ['sr', 5, false], ['mo', 2, true]];
+  plan.forEach(([k, n, onRock]) => { for (let i = 0; i < n; i++) place(k, onRock); });
+}
+// 물고기 떼 (자리돔처럼 작은 물고기들)
+const fishGeo = (() => mergeGeos([[new THREE.SphereGeometry(1, 10, 7), _m4().makeScale(.035, .055, .12)], [new THREE.ConeGeometry(.045, .07, 4), _m4().compose(new THREE.Vector3(0, 0, -.14), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2, 0, 0)), new THREE.Vector3(.4, 1, 1))]]))();
+const FISH_N = 48, fishIM = new THREE.InstancedMesh(fishGeo, new THREE.MeshPhongMaterial({color: 0xffffff, shininess: 60, specular: 0x557788}), FISH_N);
+const fishes = [], schools = [];
+{ const c = new THREE.Color();
+  for (let sIdx = 0; sIdx < 4; sIdx++) schools.push({cx: rnd(-20, 20), cz: rnd(28, 40), ph: rnd(0, 6), r: rnd(2.5, 4.5), sp: rnd(.25, .4)*(sIdx % 2 ? 1 : -1), col: ['#3f5566', '#47606e', '#c9b45e', '#9fb3bf'][sIdx]});
+  for (let i = 0; i < FISH_N; i++){ const sc = schools[i % 4]; fishes.push({s: i % 4, o: new THREE.Vector3(rnd(-1, 1), rnd(-.4, .4), rnd(-1, 1)), ph: rnd(0, 6), pos: new THREE.Vector3(sc.cx, -1.5, sc.cz), flee: new THREE.Vector3()}); c.set(sc.col).offsetHSL(0, 0, rnd(-.05, .05)); fishIM.setColorAt(i, c); }
+  seaG.add(fishIM); }
+// 빛줄기 · 떠다니는 부유물 · 바닥 물결무늬(커스틱) — 물속에서만
+const rayTex = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const g = cv.getContext('2d');
+  const gx = g.createLinearGradient(0, 0, 64, 0); gx.addColorStop(0, 'rgba(255,255,255,0)'); gx.addColorStop(.5, 'rgba(255,255,255,1)'); gx.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gx; g.fillRect(0, 0, 64, 256); g.globalCompositeOperation = 'destination-in';
+  const gy = g.createLinearGradient(0, 0, 0, 256); gy.addColorStop(0, 'rgba(0,0,0,1)'); gy.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gy; g.fillRect(0, 0, 64, 256);
+  return new THREE.CanvasTexture(cv); })();
+const rays = [];
+for (let i = 0; i < 9; i++){ const m = new THREE.Mesh(new THREE.PlaneGeometry(rnd(.8, 1.8), 7), new THREE.MeshBasicMaterial({map: rayTex, color: '#d8fbff', transparent: true, opacity: .14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false}));
+  m.visible = false; m.renderOrder = 6; scene.add(m); rays.push({m, x: 0, z: 0, ph: rnd(0, 6)}); }
+const motes = (() => { const n = 420, pa = new Float32Array(n*3); for (let i = 0; i < n*3; i++) pa[i] = rnd(-7, 7);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pa, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({color: '#e6fbff', size: .035, transparent: true, opacity: .55, depthWrite: false})); p.visible = false; scene.add(p); return p; })();
+const causticCv = (() => { const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), r = mulberry32(99), pts = [];
+  for (let i = 0; i < 34; i++) pts.push([r()*N, r()*N]);
+  const img = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ let d1 = 1e9, d2 = 1e9;
+    for (const [px, py] of pts){ let dx = Math.abs(x - px), dy = Math.abs(y - py); if (dx > N/2) dx = N - dx; if (dy > N/2) dy = N - dy; const dd = dx*dx + dy*dy; if (dd < d1){ d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd; }
+    const v = Math.pow(clamp(1 - (Math.sqrt(d2) - Math.sqrt(d1))/7, 0, 1), 3)*255, o = (y*N + x)*4; img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255; }
+  g.putImageData(img, 0, 0); return cv; })();
+const causticTex = new THREE.CanvasTexture(causticCv); causticTex.wrapS = causticTex.wrapT = THREE.RepeatWrapping; causticTex.repeat.set(22, 5);
+const caustic = (() => { const g = new THREE.PlaneGeometry(120, 24, 60, 24); g.rotateX(-Math.PI/2); g.translate(0, 0, 34);
+  const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, sandH(pa.getZ(i)) + .02);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map: causticTex, color: '#bff6ff', transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false})); m.visible = false; scene.add(m); return m; })();
+
+function sfxGrab(){ tone(620, 0, .12, 'sine', .05, 420); tone(300, .05, .2, 'triangle', .03, 200); }
+function sfxSplashIn(){ if (!actx || !noiseW) return; const t = actx.currentTime, w = actx.createBufferSource(); w.buffer = noiseW; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3000, t); f.frequency.exponentialRampToValueAtTime(300, t + .6);
+  const g = actx.createGain(); g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .7); w.connect(f); f.connect(g); g.connect(master); w.start(t, Math.random()); w.stop(t + .8); }
 function startDive(){
   if (player.dive || player.surf || player.sitting || player.anim) return;
   if (player.suit !== 1){ player.suit = 1; charSetSuit(ch, 1); }
   ch.backTewak.visible = false;
   const x0 = player.pos.x, z0 = player.pos.z;
-  player.dive = {t: 0, x0, z0, zf: Math.min(z0 + 7, 30), caught: false, splash1: false, bubT: 0};
-  tewakFloat.visible = true; tewakFloat.position.set(x0 + .4, 0, z0 + 2.6);
-  toast('해녀복으로 갈아입고, 테왁을 띄워 바다로! 🤿', 2.4);
+  player.dive = {ph: 'O', t: 0, x0, z0, zOut: Math.max(z0 + 5, DIVE_ZONE.z0 + 1.2), breath: BREATH_MAX, log: {}, grabT: 0, bubT: 0, y0: player.pos.y};
+  tewakFloat.visible = true;
+  toast('해녀복으로 갈아입고, 테왁을 짚고 먼바다로 헤엄쳐 가요 🤿', 2.6);
 }
-const DIVE_DUR = 7.0;
-function diveState(d){
-  const t = d.t, e = u => u*u*(3 - 2*u);
-  let z, y, h = 0, dep = Math.max(sandH(d.zf) + .45, -1.45);
-  if (t < 1.0){ const u = e(t/1.0); z = lerp(d.z0, d.z0 + 2.4, u); y = lerp(groundY(d.x0, d.z0), -.18, u); }
-  else if (t < 1.6){ const u = e((t - 1.0)/.6); z = d.z0 + 2.4 + u*.8; y = lerp(-.18, dep, u); }
-  else if (t < 4.3){ const u = (t - 1.6)/2.7; z = lerp(d.z0 + 3.2, d.zf, e(u)); y = dep + Math.sin(t*2.2)*.08; }
-  else if (t < 5.0){ const u = e((t - 4.3)/.7); z = d.zf; y = lerp(dep, -.18, u); }
-  else if (t < 5.45){ const u = e((t - 5.0)/.45); z = d.zf; y = lerp(-.18, .05, u); h = Math.PI*u; }   // 잡자마자 쑥 올라와서 고개·어깨를 내밀어요
-  else { const u = e(clamp((t - 5.45)/1.55, 0, 1)); z = lerp(d.zf, d.z0, u); y = lerp(.05, groundY(d.x0, d.z0), clamp((u - .55)/.45, 0, 1)); h = Math.PI; }
-  return {z, y: Math.max(y, sandH(z) + .28), h};
+function divePhase(ph){ const d = player.dive; d.ph = ph; d.t = 0; }
+function diveLogText(log){ const parts = Object.entries(log).filter(([, n]) => n).map(([k, n]) => `${CATCH_BY[k].name} ${n}`); return parts.join(' · '); }
+function nearestSeaItem(){
+  const P = player.pos, h = player.heading, rx = P.x + Math.sin(h)*.55, rz = P.z + Math.cos(h)*.55;
+  let best = null, bd = 1.35;
+  for (const it of seaItems){ if (!it.alive) continue; const dd = Math.hypot(it.x - rx, it.z - rz); if (dd < bd && Math.abs(it.y - (P.y - .35)) < 1.4){ bd = dd; best = it; } }
+  return best;
 }
+function diveContext(){
+  const d = player.dive, P = player.pos;
+  if (d.ph === 'U'){
+    const up = {type: 'diveUp', label: '⬆ 물 위로', sub: '숨 쉬러 올라가기'};
+    const it = d.grabT > 0 ? null : nearestSeaItem();
+    if (it) return {type: 'diveGrab', it, label: `✋ ${CATCH_BY[it.k].name} 따기`, sub: it.k === 'my' ? '미역 줄기를 똑 끊어요' : it.k === 'mo' ? '조심조심 손을 뻗어요' : '손을 뻗어 쏙', alt: up};
+    return up;
+  }
+  if (d.ph === 'S'){
+    const home = {type: 'diveHome', label: '🏖️ 뭍으로', sub: '해변으로 헤엄쳐 가기'};
+    return P.z >= DIVE_ZONE.z0 ? {type: 'diveDown', label: '🤿 자맥질', sub: '다시 바닷속으로', alt: home} : home;
+  }
+  return null;
+}
+function diveCmd(type, c){
+  const d = player.dive; if (!d) return;
+  if (type === 'diveUp' && d.ph === 'U') divePhase('A');
+  else if (type === 'diveDown' && d.ph === 'S'){ divePhase('D'); splash(player.pos.x, player.pos.z, 10, .8); sfxSplashIn(); }
+  else if (type === 'diveHome' && d.ph === 'S') divePhase('H');
+  else if (type === 'diveGrab' && d.ph === 'U' && c && c.it) grabSeaItem(c.it);
+}
+function grabSeaItem(it){
+  const d = player.dive; if (!it.alive || d.grabT > 0) return;
+  player.targetHeading = Math.atan2(it.x - player.pos.x, it.z - player.pos.z);
+  d.grabT = .7; sfxGrab();
+  if (it.k === 'mo' && !it.startled){ octoEscape(it); return; }
+  it.alive = false; it.respawn = 70 + Math.random()*40; it.fly = 0;
+  const c = CATCH_BY[it.k]; inv[c.k]++; d.log[c.k] = (d.log[c.k] || 0) + 1; bumpCount();
+  toast(`${c.name}${c.k === 'my' ? '을' : ['jb','hs'].includes(c.k) ? '을' : '를'} 땄어요! 망사리에 쏙 ${c.e || ''}`, 2.2, c.ic);
+  $('#diveLog').textContent = '이번 물질: ' + diveLogText(d.log);
+}
+function octoEscape(it){
+  it.startled = true;
+  const a = Math.random()*6.28, nx = clamp(it.x + Math.cos(a)*3.5, DIVE_ZONE.x0 + 2, DIVE_ZONE.x1 - 2), nz = clamp(it.z + Math.sin(a)*3.5, DIVE_ZONE.z0 + 1, DIVE_ZONE.z1 - .5);
+  it.jet = {t: 0, fx: it.x, fz: it.z, tx: nx, tz: nz};
+  for (let i = 0; i < 8; i++) spawnBubble(new THREE.Vector3(it.x + rnd(-.3, .3), it.y + .2, it.z + rnd(-.3, .3)));
+  inkPuff(it.x, it.y + .15, it.z);
+  toast('앗! 문어가 먹물을 뿜고 쏙 도망갔어요 🐙 다시 다가가 봐요', 2.8);
+}
+const inks = [];
+function inkPuff(x, y, z){ for (let i = 0; i < 7; i++){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: softTex, color: 0x1a1420, transparent: true, opacity: .75, depthWrite: false})); sp.position.set(x + rnd(-.2, .2), y + rnd(0, .3), z + rnd(-.2, .2)); sp.scale.setScalar(rnd(.3, .5)); scene.add(sp); inks.push({sp, t: 0, v: new THREE.Vector3(rnd(-.3, .3), rnd(.05, .2), rnd(-.3, .3))}); } }
+let diveIn = {x: 0, z: 0, mag: 0, run: false};
+function updateDive(dt, time){
+  const d = player.dive, P = player.pos;
+  // 바닷속 생물들은 늘 살아 움직여요
+  updateSeaLife(dt, time);
+  const hud = $('#diveHud');
+  if (!d){ hud.classList.remove('on'); tewakFloat.visible = false; return; }
+  d.t += dt; if (d.grabT > 0) d.grabT -= dt;
+  const k = 1 - Math.exp(-dt*5), sc = ch.body.scale.x;
+  const turn = h => { player.heading += shortAngle(h - player.heading)*(1 - Math.exp(-dt*6)); player.targetHeading = player.heading; };
+  const swimMove = (sp) => {
+    if (diveIn.mag > .12){ P.x += diveIn.x*sp*dt; P.z += diveIn.z*sp*dt; turn(Math.atan2(diveIn.x, diveIn.z)); }
+    P.x = clamp(P.x, DIVE_ZONE.x0, DIVE_ZONE.x1);
+  };
+  const surfY = () => surfaceY(P.x, P.z, time) - .16;
+  if (d.ph === 'O'){   // 테왁 짚고 먼바다로
+    const u = clamp(d.t/2.4, 0, 1); P.z = lerp(d.z0, d.zOut, u*u*(3 - 2*u)); P.y = lerp(d.y0, surfY(), clamp(d.t/1, 0, 1)); turn(0);
+    if (Math.random() < dt*4) splash(P.x + rnd(-.3, .3), P.z + .6, 2, .3, 0);
+    if (d.t > 2.4){ divePhase('D'); splash(P.x, P.z + .4, 10, .8); sfxSplashIn(); d.tx = P.x; d.tz = P.z; }
+  } else if (d.ph === 'D'){   // 자맥질: 머리부터 쑥
+    const u = clamp(d.t/1.0, 0, 1), bed = sandH(P.z) + .55; P.y = lerp(surfY(), bed, u*u*(3 - 2*u)); P.z += dt*.8;
+    if (d.t > .2){ d.bubT -= dt; if (d.bubT <= 0){ d.bubT = .08; spawnBubble(new THREE.Vector3(P.x, P.y + .3, P.z)); } }
+    if (d.t >= 1.0){ divePhase('U'); d.tx = P.x; d.tz = P.z; $('#diveLog').textContent = diveLogText(d.log) ? '이번 물질: ' + diveLogText(d.log) : '바위 틈을 살펴봐요. 가까이 가면 ✋ 따기 버튼이 떠요'; }
+  } else if (d.ph === 'U'){   // 바닷속에서 자유롭게
+    swimMove(diveIn.run ? 2.8 : 1.9);
+    P.z = clamp(P.z, DIVE_ZONE.z0 + .5, DIVE_ZONE.z1);
+    let bed = sandH(P.z) + .55;
+    for (const rk of seaRocks){ const dd = Math.hypot(P.x - rk.x, (P.z - rk.z)*1.2); if (dd < rk.sc*1.3) bed = Math.max(bed, rk.top + .45 - dd*.25); }   // 바위 위로는 살짝 떠올라요
+    P.y += (bed + Math.sin(time*1.6)*.06 - P.y)*k;
+    d.breath -= dt*(diveIn.run ? 1.6 : 1);
+    d.bubT -= dt; if (d.bubT <= 0){ d.bubT = rnd(.6, 1.3); ch.root.updateMatrixWorld(true); for (let i = 0; i < 3; i++) setTimeout(() => spawnBubble(ch.head.getWorldPosition(new THREE.Vector3())), i*90); }
+    if (d.breath <= 0){ divePhase('A'); toast('숨이 차요! 물 위로 올라가요 🫧', 2); }
+  } else if (d.ph === 'A'){   // 위로 쑥
+    const u = clamp(d.t/1.1, 0, 1), y0 = d.ay ?? (d.ay = P.y); P.y = lerp(y0, surfY(), u*u*(3 - 2*u));
+    if (Math.random() < dt*12) spawnBubble(new THREE.Vector3(P.x + rnd(-.2, .2), P.y + .2, P.z));
+    if (d.t >= 1.1){ d.ay = undefined; divePhase('S'); splash(P.x, P.z, 12, .9, 0); sfxSumbi();
+      const txt = diveLogText(d.log); toast(txt ? `호오이~ 숨비소리! 이번엔 ${txt}` : '호오이~ 숨비소리! 숨을 고르고 다시 들어가 볼까요', 3.2); }
+  } else if (d.ph === 'S'){   // 물 위: 숨 고르며 헤엄
+    swimMove(1.5); P.z = clamp(P.z, 19.5, DIVE_ZONE.z1); P.y += (surfY() - P.y)*k;
+    d.breath = Math.min(BREATH_MAX, d.breath + dt*6);
+    if (P.z < 21.2) endDive();
+  } else if (d.ph === 'H'){   // 뭍으로 자동 헤엄
+    P.z -= dt*2.6; P.y += (surfY() - P.y)*k; turn(Math.PI);
+    if (Math.random() < dt*4) splash(P.x + rnd(-.3, .3), P.z - .6, 2, .3, 0);
+    if (P.z < 21.2) endDive();
+  }
+  // 테왁: 물 위에선 곁에, 물속에 있을 땐 들어간 자리 위에 둥둥
+  if (d.ph === 'O' || d.ph === 'S' || d.ph === 'H'){ tewakFloat.position.x += (P.x + .5 - tewakFloat.position.x)*k; tewakFloat.position.z += (P.z + .7 - tewakFloat.position.z)*k; }
+  tewakFloat.position.y = surfaceY(tewakFloat.position.x, tewakFloat.position.z, time) + Math.sin(time*1.8)*.04; tewakFloat.rotation.z = Math.sin(time*1.3)*.15;
+  // 숨 · 수심 표시
+  const under = d.ph === 'D' || d.ph === 'U' || d.ph === 'A';
+  hud.classList.add('on');
+  const br = d.breath/BREATH_MAX, bar = $('#breathBar'); bar.style.width = (br*100).toFixed(0) + '%'; bar.classList.toggle('low', br < .28 && under);
+  $('#depthTxt').textContent = under ? `수심 ${Math.max(0, -P.y + .3).toFixed(1)}m` : '물 위';
+}
+function endDive(){
+  const d = player.dive; player.dive = null; const P = player.pos; P.y = groundY(P.x, P.z);
+  tewakFloat.visible = false; ch.backTewak.visible = true; $('#diveHud').classList.remove('on');
+  const txt = diveLogText(d.log); toast(txt ? `물질 끝! 오늘 망사리엔 ${txt} 🧺` : '물질을 마치고 뭍으로 나왔어요', 3);
+}
+function updateSeaLife(dt, time){
+  // 미역 하늘하늘 · 문어 숨쉬기 · 다시 자라나기
+  const P = player.pos;
+  for (const it of seaItems){
+    if (!it.alive){
+      if (it.fly !== undefined && it.fly < 1){ it.fly += dt*2.5; const h = ch.root.position; it.g.position.lerpVectors(new THREE.Vector3(it.x, it.y, it.z), _hp.set(h.x, h.y + .5, h.z), it.fly); it.g.scale.setScalar(1 - it.fly*.85); if (it.fly >= 1){ it.g.visible = false; } }
+      it.respawn -= dt;
+      if (it.respawn <= 0 && Math.hypot(P.x - it.home[0], P.z - it.home[2]) > 6){ it.alive = true; it.startled = false; [it.x, it.y, it.z] = it.home; it.g.position.set(it.x, it.y, it.z); it.g.scale.setScalar(1); it.g.visible = true; it.fly = undefined; }
+      continue;
+    }
+    if (it.k === 'my') it.g.userData.blades.forEach(bl => {
+      const pa = bl.m.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i++){ const y = bl.base[i*3 + 1], t = y/bl.H; pa.setX(i, bl.base[i*3] + Math.sin(time*1.3 + bl.ph + t*2.2)*t*t*.28); pa.setZ(i, Math.cos(time*1.1 + bl.ph + t*1.7)*t*t*.18); }
+      pa.needsUpdate = true;
+    });
+    else if (it.k === 'mo'){
+      if (it.jet){ it.jet.t += dt*1.4; const u = Math.min(1, it.jet.t); it.x = lerp(it.jet.fx, it.jet.tx, 1 - (1 - u)**3); it.z = lerp(it.jet.fz, it.jet.tz, 1 - (1 - u)**3); it.y = sandH(it.z) + Math.sin(u*Math.PI)*.5; if (u >= 1) it.jet = null; }
+      it.g.position.set(it.x, it.y, it.z); it.g.scale.y = 1 + Math.sin(time*2.4 + it.home[0])*.05;
+    } else if (it.k === 'hs'){ it.g.position.z = it.z + Math.sin(time*.15 + it.home[0])*.15; }
+  }
+  // 물고기 떼: 바위 사이를 맴돌다 사람이 오면 휙
+  if (P.z > 18 || player.dive){
+    schools.forEach((sc, i) => { sc.ph += dt*sc.sp; sc.x = sc.cx + Math.cos(sc.ph)*sc.r*2.2; sc.z = sc.cz + Math.sin(sc.ph*1.3)*sc.r; sc.y = sandH(sc.z) + 1.1 + Math.sin(sc.ph*2)*.35; });
+    const d0 = new THREE.Object3D();
+    fishes.forEach((f, i) => {
+      const sc = schools[f.s], tx = sc.x + f.o.x*1.4 + Math.sin(time*1.7 + f.ph)*.3, tz = sc.z + f.o.z*1.4 + Math.cos(time*1.4 + f.ph)*.3, ty = sc.y + f.o.y;
+      const dx = f.pos.x - P.x, dz = f.pos.z - P.z, dd = Math.hypot(dx, dz, f.pos.y - P.y);
+      if (player.dive && dd < 1.8){ f.flee.x += dx/dd*dt*6; f.flee.z += dz/dd*dt*6; }
+      f.flee.multiplyScalar(Math.exp(-dt*1.5));
+      const nx = tx + f.flee.x, nz = tz + f.flee.z, vx = nx - f.pos.x, vz = nz - f.pos.z;
+      f.pos.x += vx*Math.min(1, dt*2.5); f.pos.z += vz*Math.min(1, dt*2.5); f.pos.y += (Math.min(ty, -.35) - f.pos.y)*Math.min(1, dt*2);
+      d0.position.copy(f.pos); d0.rotation.set(0, Math.atan2(vx, vz), 0); d0.rotateY(Math.sin(time*12 + f.ph)*.15); d0.scale.setScalar(.9 + (i % 5)*.06); d0.updateMatrix(); fishIM.setMatrixAt(i, d0.matrix);
+    });
+    fishIM.instanceMatrix.needsUpdate = true;
+  }
+  for (let i = inks.length - 1; i >= 0; i--){ const n = inks[i]; n.t += dt; n.sp.position.addScaledVector(n.v, dt); n.sp.scale.multiplyScalar(1 + dt*.6); n.sp.material.opacity = Math.max(0, .75 - n.t*.3); if (n.t > 2.5){ scene.remove(n.sp); inks.splice(i, 1); } }
+}
+// 물속에 들어가면: 청록빛 안개 · 빛줄기 · 부유물 · 바닥 물결무늬
+let wasUnder = false;
+function applyUnderwater(time){
+  const cp = camera.position, under = cp.z > 18.5 && cp.y < surfaceY(cp.x, cp.z, time) - .06;
+  $('#uwOverlay').classList.toggle('on', under);
+  rays.forEach(r => r.m.visible = under); motes.visible = under; caustic.visible = under;
+  if (under){
+    const dark = lerp(1, .22, nightF), uc = _uwCol.set('#2b8f9c').multiplyScalar(dark);
+    scene.fog.color.copy(uc); scene.fog.near = .6; scene.fog.far = 24; renderer.setClearColor(uc);
+    const P = player.pos;
+    rays.forEach((r, i) => { if (Math.hypot(r.x - P.x, r.z - P.z) > 9 || !wasUnder){ r.x = P.x + rnd(-7, 7); r.z = P.z + rnd(-3, 6); }
+      r.m.position.set(r.x + lightDirNow.x*1.2, -3.2, r.z + lightDirNow.z*1.2); r.m.lookAt(cp.x, r.m.position.y, cp.z); r.m.rotateZ(.12);
+      r.m.material.opacity = (.08 + .07*Math.sin(time*.7 + r.ph))*dark; });
+    const pa = motes.geometry.attributes.position, arr = pa.array;
+    for (let i = 0; i < arr.length; i += 3){ arr[i + 1] += Math.sin(time + i)*.0006; }
+    motes.position.set(Math.round(cp.x/14)*14, Math.min(-.5, Math.round(cp.y/14)*14 - 3), Math.round(cp.z/14)*14); pa.needsUpdate = true;
+    causticTex.offset.set((time*.03) % 1, (time*.017) % 1); caustic.material.opacity = .3*dark;
+  }
+  wasUnder = under;
+}
+const _uwCol = new THREE.Color();
 
 // ================= 서핑 =================
 // 얕은 물 → 서핑 수트·보드 → 먼바다로 패들링 → (직접) 멈춰 앉기 → 파도 보고 (직접) 패들링 → (직접) 일어나기 → 파도 타기
@@ -4771,6 +5078,8 @@ function update(dt, time){
   const mag = Math.min(1, Math.hypot(ix, iz));
   let moving = false;
   player.steerX = -Math.sin(cam.yaw)*iz + Math.cos(cam.yaw)*ix;
+  { const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw); let mx = fx*iz + rx*ix, mz = fz*iz + rz*ix; const ml = Math.hypot(mx, mz) || 1;
+    diveIn = {x: mx/ml, z: mz/ml, mag, run: !!keys['shift'] || Math.hypot(joyV.x, joyV.y) > .92}; }
   if (mag > .12 && !player.dive && !player.surf){
     if (player.sitting) standUp();
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
@@ -4791,7 +5100,7 @@ function update(dt, time){
   if (!player.sitting) player.phase += dt * (4 + player.speed*1.4);
   const PT = poseTargets({rest: player.sitting ? player.restKind : null, speed: player.speed, phase: player.phase, pick: player.pickT > 0,
     carry: player.suit === 2 && !player.surf,
-    anim: player.dive ? 'dive' : player.surf ? 'surf' + player.surf.ph : player.anim ? player.anim.kind + (player.anim.side ? (player.anim.side > 0 ? 'L' : 'R') : '') : (player.waveT > 0 ? 'wave' : null),
+    anim: player.dive ? 'dv' + player.dive.ph + (player.dive.grabT > 0 ? 'g' : '') : player.surf ? 'surf' + player.surf.ph : player.anim ? player.anim.kind + (player.anim.side ? (player.anim.side > 0 ? 'L' : 'R') : '') : (player.waveT > 0 ? 'wave' : null),
     animT: player.dive ? player.dive.t : player.surf ? player.surf.t : player.anim ? player.anim.t : 0, x: player.pos.x, z: player.pos.z, py: player.dive || player.surf ? player.pos.y : undefined}, time, sc);
   applyPose(ch, PT, dt);
   ch.root.position.set(player.pos.x, PT.rootY, player.pos.z); ch.root.rotation.y = player.heading;
@@ -4823,10 +5132,13 @@ function update(dt, time){
     camLook.lerp(_hp2, 1 - Math.exp(-dt*2.5)); camera.lookAt(camLook);
   } else {
     if (player.surf){ const sf = player.surf, want = sf.ph === 'P' || sf.ph === 'W' ? Math.PI : sf.ph === 'Q' || sf.ph === 'X' ? 1.95 : .6; if (sf.t < 1.8) cam.yaw += shortAngle(want - cam.yaw)*(1 - Math.exp(-dt*2.2)); }
-    const tgt = new THREE.Vector3(player.pos.x, player.dive ? Math.max(player.pos.y, -.2) + .9 : player.surf ? player.pos.y + 1.1 : (player.sitting ? ch.root.position.y : player.pos.y) + 1.35, player.pos.z + (player.dive ? 1.2 : 0));
+    const dvU = player.dive && 'DUA'.includes(player.dive.ph);
+    if (player.dive && (player.dive.ph === 'O' || player.dive.ph === 'D') && player.dive.t < 1.8) cam.yaw += shortAngle(Math.PI - cam.yaw)*(1 - Math.exp(-dt*2.5));
+    const tgt = new THREE.Vector3(player.pos.x, player.dive ? player.pos.y + (dvU ? .35 : .9) : player.surf ? player.pos.y + 1.1 : (player.sitting ? ch.root.position.y : player.pos.y) + 1.35, player.pos.z + (player.dive ? 1.2 : 0));
     const cp = Math.cos(cam.pitch);
     const desired = new THREE.Vector3(tgt.x + Math.sin(cam.yaw)*cp*cam.dist, tgt.y + Math.sin(cam.pitch)*cam.dist, tgt.z + Math.cos(cam.yaw)*cp*cam.dist);
-    desired.y = Math.max(desired.y, groundY(desired.x, desired.z) + .5, desired.z > 17 ? Math.max(.9, liveWaves.length ? surfaceY(desired.x, desired.z, time) + .7 : 0) : .35);
+    if (dvU){ desired.y = clamp(desired.y, sandH(desired.z) + .35, surfaceY(desired.x, desired.z, time) - .35); const dl = desired.distanceTo(tgt); if (dl > 5.2) desired.lerp(tgt, 1 - 5.2/dl); }   // 물속에선 카메라도 물속에
+    else desired.y = Math.max(desired.y, groundY(desired.x, desired.z) + .5, desired.z > 17 ? Math.max(.9, liveWaves.length ? surfaceY(desired.x, desired.z, time) + .7 : 0) : .35);
     camera.position.lerp(desired, 1 - Math.exp(-dt*8));
     camLook.lerp(tgt, 1 - Math.exp(-dt*12)); camera.lookAt(camLook);
   }
@@ -5110,6 +5422,7 @@ function loop(){
   lastFrameAt = performance.now(); if (audioAsleep && !document.hidden) setAudioSleep(false);
   const dt = Math.min(clock.getDelta(), .05);
   update(dt, clock.elapsedTime);
+  applyUnderwater(clock.elapsedTime);
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
